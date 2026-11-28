@@ -45,6 +45,7 @@ mod timing;
 pub mod layout;
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -54,7 +55,7 @@ use bmsrs_bms_values::{
     SeekIndex, TextIndex,
 };
 use bmsrs_chart::{
-    BgaResourceContent, BpmLookup, Chart, ChartData, ChartDataError, ChartInfo, Event, EventKind,
+    BgaResourceContent, BpmLookup, Chart, ChartData, ChartError, ChartInfo, Event, EventKind,
     JudgeRankKind, JudgeRankSpec, Lane, Note, NoteKind, NoteSide, SongInfo, SwBgaResource,
     SwBgaResourceId, TimingTrack, TimingTrackError,
 };
@@ -72,8 +73,20 @@ use crate::layout::{Bme, DscOctFp, Layout};
 use crate::position::MeasureTable;
 use crate::timing::build_bar_events;
 
+/// Convert a value known to be non-zero into a [`NonZeroU32`].
+///
+/// Used where the source format guarantees a positive count, such as a
+/// channel body whose cells are already being iterated.
+pub(crate) const fn nonzero(value: u32) -> NonZeroU32 {
+    match NonZeroU32::new(value) {
+        Some(non_zero) => non_zero,
+        None => panic!("value must be non-zero"),
+    }
+}
+
 /// Errors that can occur while processing BMS.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum ProcessError {
     /// Timing track construction failed (invalid initial BPM or zero
     /// resolution).
@@ -85,7 +98,7 @@ pub enum ProcessError {
     Timing(#[from] TimingTrackError),
     /// Chart data construction or validation failed.
     #[error(transparent)]
-    ChartData(#[from] ChartDataError),
+    ChartData(#[from] ChartError),
     /// Initial BPM is zero.
     ///
     /// In some implementations BMS `#BPM 0` means the chart does not scroll, but
@@ -431,7 +444,7 @@ impl BmsConverter<'_> {
                 let tick = self.table.position_to_tick(bmsrs_bms_model::Position::new(
                     item.measure,
                     i as u32,
-                    total,
+                    nonzero(total),
                 ));
                 let Some(percent) = self
                     .bms
@@ -513,7 +526,7 @@ impl BmsConverter<'_> {
                 let tick = self.table.position_to_tick(bmsrs_bms_model::Position::new(
                     item.measure,
                     i as u32,
-                    total,
+                    nonzero(total),
                 ));
 
                 let payload = match item.channel {

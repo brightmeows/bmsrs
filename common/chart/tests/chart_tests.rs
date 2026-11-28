@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartDataError, ChartInfo, Damage, Event, EventKind, Lane, NoCustomEvent,
-    Note, NoteAudio, NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack,
-    TimingTrackError,
+    Chart, ChartData, ChartDataOverlays, ChartError, ChartInfo, Damage, Event, EventKind,
+    JudgementDeltas, Lane, LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, NoCustomEvent, Note,
+    NoteAudio, NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack, TimingTrackError,
 };
 
 const fn nz(n: u8) -> NonZeroU8 {
@@ -125,7 +125,7 @@ fn validate_rejects_dangling_audio_index() {
             vec![],
         )
         .err(),
-        Some(ChartDataError::DanglingAudioIndex {
+        Some(ChartError::DanglingAudioIndex {
             index: AudioIndex::new(3),
             len: 0
         })
@@ -179,7 +179,7 @@ fn chart_data_new_rejects_negative_init_bpm() {
     let result = ChartData::<(), NoCustomEvent>::new(-120.0, 240, vec![], vec![]);
     assert_eq!(
         result.err(),
-        Some(ChartDataError::Timing(TimingTrackError::InvalidBpm {
+        Some(ChartError::Timing(TimingTrackError::InvalidBpm {
             bpm: -120.0
         }))
     );
@@ -191,7 +191,7 @@ fn chart_data_new_rejects_invalid_bpm_event() {
         ChartData::<(), NoCustomEvent>::new(120.0, 240, vec![Event::bpm(240, -60.0)], vec![]);
     assert_eq!(
         result.err(),
-        Some(ChartDataError::InvalidBpmEvent {
+        Some(ChartError::InvalidBpmEvent {
             tick: 240,
             bpm: -60.0
         })
@@ -208,7 +208,7 @@ fn chart_data_new_rejects_non_finite_visual_rate() {
     );
     assert!(matches!(
         result,
-        Err(ChartDataError::InvalidVisualRate { tick: 240, .. })
+        Err(ChartError::InvalidVisualRate { tick: 240, .. })
     ));
 }
 
@@ -325,7 +325,7 @@ fn event_note_with_ext() {
             side: NoteSide::P2,
             lane: Lane::Scratch(nz(1)),
             kind: NoteKind::Mine {
-                damage: Damage::new(25.0),
+                damage: Damage::new(25.0).expect("test damage is finite"),
             },
             role: NoteRole::Normal,
             audio: NoteAudio::one(AudioIndex::new(0)),
@@ -370,7 +370,7 @@ fn note_kind_long_duration() {
 #[test]
 fn note_kind_mine_damage() {
     let nk = NoteKind::Mine {
-        damage: Damage::new(5.0),
+        damage: Damage::new(5.0).expect("test damage is finite"),
     };
     if let NoteKind::Mine { damage } = nk {
         assert!((damage.get() - 5.0).abs() < f64::EPSILON);
@@ -383,7 +383,7 @@ fn note_kind_mine_damage() {
 
 #[test]
 fn damage_creation() {
-    let d = Damage::new(10.0);
+    let d = Damage::new(10.0).expect("test damage is finite");
     assert!((d.get() - 10.0).abs() < f64::EPSILON);
 }
 
@@ -395,8 +395,14 @@ fn damage_default() {
 
 #[test]
 fn damage_eq() {
-    assert_eq!(Damage::new(5.0), Damage::new(5.0));
-    assert_ne!(Damage::new(5.0), Damage::new(10.0));
+    assert_eq!(
+        Damage::new(5.0).expect("test damage is finite"),
+        Damage::new(5.0).expect("test damage is finite")
+    );
+    assert_ne!(
+        Damage::new(5.0).expect("test damage is finite"),
+        Damage::new(10.0).expect("test damage is finite")
+    );
 }
 
 // NoteSide & Lane
@@ -491,7 +497,7 @@ fn sequence_frames_with_dangling_reference_fail_validation() {
 
     assert_eq!(
         Chart::new(SongInfo::default(), chart_info, data).unwrap_err(),
-        ChartDataError::DanglingBgaResource {
+        ChartError::DanglingBgaResource {
             id: BgaResourceId::new(9),
             len: 2,
         }
@@ -840,7 +846,7 @@ fn validate_rejects_dangling_bga_resource() {
 
     assert_eq!(
         Chart::new(SongInfo::default(), chart_info, data).err(),
-        Some(ChartDataError::DanglingBgaResource {
+        Some(ChartError::DanglingBgaResource {
             id: BgaResourceId::new(2),
             len: 1
         })
@@ -954,4 +960,38 @@ fn start_margin_keeps_chart_when_first_note_is_late_enough() {
         .with_start_margin(Duration::from_secs(1))
         .expect("unchanged chart should be valid");
     assert_eq!(shifted.events(), data.events());
+}
+
+#[test]
+fn chart_data_with_overlays_applies_every_field() {
+    let overlays = ChartDataOverlays {
+        judge_multiplier: Some(0.5),
+        life_multiplier: Some(1.5),
+        ln_type_hint: Some(LnTypeHint::Cn),
+        ln_judge_hint: LnJudgeHint::Ticks,
+        ln_life_hint: LnLifeHint::Ticks,
+        judge_deltas: Some(JudgementDeltas {
+            perfect: 1,
+            great: 2,
+            good: 3,
+            miss: 4,
+        }),
+        life_deltas: Some(LifeDeltas {
+            perfect: 1.0,
+            great: 2.0,
+            good: 3.0,
+            miss: 4.0,
+        }),
+    };
+    let data: ChartData = ChartData::new(120.0, 240, vec![], vec![])
+        .expect("valid empty chart data")
+        .with_overlays(overlays);
+
+    assert_eq!(data.judge_multiplier(), Some(0.5));
+    assert_eq!(data.life_multiplier(), Some(1.5));
+    assert_eq!(data.ln_type_hint(), Some(LnTypeHint::Cn));
+    assert_eq!(data.ln_judge_hint(), LnJudgeHint::Ticks);
+    assert_eq!(data.ln_life_hint(), LnLifeHint::Ticks);
+    assert_eq!(data.judge_deltas(), overlays.judge_deltas);
+    assert_eq!(data.life_deltas(), overlays.life_deltas);
 }

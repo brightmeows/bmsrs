@@ -33,9 +33,9 @@ use std::time::Duration;
 use bmsrs_bmson_model::{BpmEvent, StopEvent as BmsonStopEvent};
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartDataError, ChartInfo, Damage, Event, EventKind, Lane, LnJudgeHint,
-    LnLifeHint, LnTypeHint, Note, NoteAudio, NoteExt, NoteKind, NoteRole, NoteSide, SongInfo,
-    StopEvent, TimingTrack, TimingTrackError,
+    Chart, ChartData, ChartDataOverlays, ChartError, ChartInfo, Damage, Event, EventKind, Lane,
+    LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteAudio, NoteExt, NoteKind, NoteRole, NoteSide,
+    SongInfo, StopEvent, TimingTrack, TimingTrackError,
 };
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
@@ -82,6 +82,7 @@ impl NoteExt for BmsonNoteExt {
 
 /// Errors that can occur while processing BMSON.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum ProcessError {
     /// Timing track construction failed (invalid initial BPM or zero
     /// resolution).
@@ -93,7 +94,7 @@ pub enum ProcessError {
     Timing(#[from] TimingTrackError),
     /// Chart data construction or validation failed.
     #[error(transparent)]
-    ChartData(#[from] ChartDataError),
+    ChartData(#[from] ChartError),
     /// The `generic-nkeys` mode key count must be positive and within `u8`
     /// (the index bound of [`Lane::Key`]).
     #[error("generic-nkeys key count must be in 1..=255, got {0}")]
@@ -260,13 +261,15 @@ impl Processor {
             conv.events,
             conv.audio_assets,
         )?
-        .with_judge_multiplier(Some(bmson_data.judge_multiplier))
-        .with_life_multiplier(Some(bmson_data.life_multiplier))
-        .with_ln_type_hint(bmson_data.ln_type_hint.map(ln_type_to_hint))
-        .with_ln_judge_hint(ln_judge_to_hint(bmson_data.ln_judge_hint))
-        .with_ln_life_hint(ln_life_to_hint(bmson_data.ln_life_hint))
-        .with_judge_deltas(judge_deltas)
-        .with_life_deltas(life_deltas);
+        .with_overlays(ChartDataOverlays {
+            judge_multiplier: Some(bmson_data.judge_multiplier),
+            life_multiplier: Some(bmson_data.life_multiplier),
+            ln_type_hint: bmson_data.ln_type_hint.map(ln_type_to_hint),
+            ln_judge_hint: ln_judge_to_hint(bmson_data.ln_judge_hint),
+            ln_life_hint: ln_life_to_hint(bmson_data.ln_life_hint),
+            judge_deltas,
+            life_deltas,
+        });
 
         let kaleid = BmsonKaleid::from_bmson(bmson, conv.filters);
         Ok(Outcome::new(
@@ -599,6 +602,7 @@ impl BmsonConverter<'_> {
         clippy::cast_possible_truncation,
         reason = "audio asset count fits in u32 for practical charts"
     )]
+    #[expect(clippy::expect_used, reason = "JSON numbers never deserialize as NaN")]
     fn process_mine_channels(&mut self) -> Result<(), ProcessError> {
         for mc in &self.bmson.mine_channels {
             let path = normalize_path(&mc.name)?;
@@ -619,7 +623,7 @@ impl BmsonConverter<'_> {
                         side,
                         lane,
                         kind: NoteKind::Mine {
-                            damage: Damage::new(mn.damage),
+                            damage: Damage::new(mn.damage).expect("bmson mine damage is never NaN"),
                         },
                         role: NoteRole::Normal,
                         audio: NoteAudio::one(mine_audio_idx),
