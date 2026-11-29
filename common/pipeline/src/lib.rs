@@ -5,6 +5,8 @@
 //!
 //! - [`Outcome`] pairs a produced value with the diagnostics collected while
 //!   producing it.
+//! - [`OutcomeError`] carries the diagnostics that made
+//!   [`Outcome::into_result`] fail.
 //! - [`SourceSpan`] is a format-neutral byte range.
 //! - [`Diagnostic`], [`Severity`], and [`DiagnosticCode`] describe one
 //!   user-facing diagnostic.
@@ -63,6 +65,61 @@ impl<T, D> Outcome<T, D> {
     }
 }
 
+/// Error returned by [`Outcome::into_result`] when at least one diagnostic has
+/// error severity.
+///
+/// The error keeps every collected diagnostic, in collection order, so a caller
+/// can inspect warnings alongside the errors that caused the failure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutcomeError<D> {
+    /// Diagnostics collected while producing the value.
+    pub diagnostics: Vec<D>,
+}
+
+impl<D> OutcomeError<D> {
+    /// Construct an error from its diagnostics.
+    #[must_use]
+    pub const fn new(diagnostics: Vec<D>) -> Self {
+        Self { diagnostics }
+    }
+
+    /// Return the collected diagnostics.
+    #[must_use]
+    pub fn into_diagnostics(self) -> Vec<D> {
+        self.diagnostics
+    }
+
+    /// Borrow the collected diagnostics.
+    #[must_use]
+    pub fn as_slice(&self) -> &[D] {
+        &self.diagnostics
+    }
+
+    /// Return the number of collected diagnostics.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.diagnostics.len()
+    }
+
+    /// Return whether no diagnostics are attached.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.diagnostics.is_empty()
+    }
+}
+
+impl<D: fmt::Display> fmt::Display for OutcomeError<D> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.diagnostics.as_slice() {
+            [] => f.write_str("outcome failed without diagnostics"),
+            [one] => one.fmt(f),
+            [first, rest @ ..] => write!(f, "{} diagnostics, first: {first}", rest.len() + 1),
+        }
+    }
+}
+
+impl<D: fmt::Debug + fmt::Display> std::error::Error for OutcomeError<D> {}
+
 impl<T, D: HasSeverity> Outcome<T, D> {
     /// Return whether any diagnostic has error severity.
     #[must_use]
@@ -81,18 +138,19 @@ impl<T, D: HasSeverity> Outcome<T, D> {
 
     /// Convert into a strict result.
     ///
-    /// Returns `Err` with every diagnostic, in collection order, when at least
-    /// one diagnostic has error severity. Without errors, returns the value
-    /// and discards the diagnostics; use [`into_parts`](Self::into_parts) when
-    /// the diagnostics are needed on success.
+    /// Returns an [`OutcomeError`] holding every diagnostic, in collection
+    /// order, when at least one diagnostic has error severity. Without errors,
+    /// returns the value and discards the diagnostics; use
+    /// [`into_parts`](Self::into_parts) when the diagnostics are needed on
+    /// success.
     ///
     /// # Errors
     ///
     /// Returns every collected diagnostic when at least one has error
     /// severity.
-    pub fn into_result(self) -> Result<T, Vec<D>> {
+    pub fn into_result(self) -> Result<T, OutcomeError<D>> {
         if self.has_errors() {
-            Err(self.diagnostics)
+            Err(OutcomeError::new(self.diagnostics))
         } else {
             Ok(self.value)
         }
@@ -155,6 +213,12 @@ impl SourceSpan {
     }
 }
 
+impl fmt::Display for SourceSpan {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}..{}", self.start, self.end)
+    }
+}
+
 /// Diagnostic severity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Severity {
@@ -164,6 +228,16 @@ pub enum Severity {
     Warning,
     /// Information.
     Information,
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Error => "error",
+            Self::Warning => "warning",
+            Self::Information => "information",
+        })
+    }
 }
 
 /// Diagnostic severity access.
@@ -234,6 +308,8 @@ pub struct Diagnostic {
     pub severity: Severity,
     /// Source span, when the diagnostic can be located in the source text.
     pub span: Option<SourceSpan>,
+    /// One-based source line, when the producing layer knows it.
+    pub line: Option<u32>,
     /// Message.
     pub message: String,
     /// Stable diagnostic code, when one applies.
@@ -251,6 +327,7 @@ impl Diagnostic {
         Self {
             severity,
             span: None,
+            line: None,
             message: message.into(),
             code: None,
         }
@@ -260,6 +337,13 @@ impl Diagnostic {
     #[must_use]
     pub const fn with_span(mut self, span: SourceSpan) -> Self {
         self.span = Some(span);
+        self
+    }
+
+    /// Attach the one-based source line this diagnostic points at.
+    #[must_use]
+    pub const fn with_line(mut self, line: u32) -> Self {
+        self.line = Some(line);
         self
     }
 
@@ -276,6 +360,24 @@ impl Diagnostic {
         matches!(self.severity, Severity::Error)
     }
 }
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.severity)?;
+        if let Some(code) = self.code {
+            write!(f, " [{code}]")?;
+        }
+        if let Some(line) = self.line {
+            write!(f, " at line {line}")?;
+        }
+        if let Some(span) = self.span {
+            write!(f, " ({span})")?;
+        }
+        write!(f, ": {}", self.message)
+    }
+}
+
+impl std::error::Error for Diagnostic {}
 
 impl HasSeverity for Diagnostic {
     fn severity(&self) -> Severity {
