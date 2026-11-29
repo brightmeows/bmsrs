@@ -388,15 +388,15 @@ impl HasSeverity for Diagnostic {
 /// Source format selected by the entry layer.
 ///
 /// `Bms` covers the BMS text family (`.bms`, `.bme`, `.bml`, and extensionless
-/// files), `Bmc` is the `KaleidBeat`-recommended marker for dialect charts,
-/// `Bmd` is the BMS-derived synthesis format, and `Bmson` is JSON.
+/// files), `Bmd` is the BMS-derived synthesis format, and `Bmson` is JSON.
+/// A `.bmc` file is the `KaleidBeat`-recommended marker for dialect charts
+/// and parses exactly like BMS; dialect features are detected from content,
+/// not from the extension.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SourceFormat {
     /// Standard BMS text family.
     #[default]
     Bms,
-    /// `.bmc` dialect marker; parsed exactly like BMS.
-    Bmc,
     /// `.bmd` synthesis format.
     Bmd,
     /// `.bmson` JSON.
@@ -417,7 +417,6 @@ impl SourceFormat {
             .as_deref()
         {
             Some("bmd") => Self::Bmd,
-            Some("bmc") => Self::Bmc,
             Some("bmson" | "json") => Self::Bmson,
             _ => Self::Bms,
         }
