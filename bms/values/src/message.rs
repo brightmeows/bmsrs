@@ -152,7 +152,7 @@ impl BmsMessage {
     ///
     /// The address is emitted as a 3-digit zero-padded measure followed by the
     /// normalized (uppercase) channel number; `body` is emitted verbatim. Used
-    /// by line-level editing when writing back.
+    /// when composing a message line.
     #[must_use]
     pub fn to_line_text(&self) -> String {
         format!("#{}:{}", self.addr, self.body)

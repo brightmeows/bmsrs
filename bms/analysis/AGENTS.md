@@ -9,8 +9,9 @@ repository.
 ## Output
 
 `Analysis` carries CST/tokenizer diagnostics, duplicate-definition and
-missing-reference warnings, a symbol index over twelve resource kinds, and
-incremental refresh through `Analysis::update`.
+missing-reference warnings, and a symbol index over twelve resource kinds. It
+is built from one text snapshot; callers re-run `Analysis::from_text` after an
+edit.
 
 `docs.rs` is a manually maintained summary; the BMS command memo linked from
 each entry is authoritative. Check the memo before changing a summary; do not

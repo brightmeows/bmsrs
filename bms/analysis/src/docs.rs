@@ -871,31 +871,43 @@ const fn note_channel_doc(code: &str) -> Option<ChannelDoc> {
     if !second.is_ascii_alphanumeric() {
         return None;
     }
-    let (title, summary) = match first {
+    let (group, title, summary) = match first {
         b'1' => (
+            "1x",
             "1P visible notes",
             "1P visible notes; values reference #WAVxx.",
         ),
         b'2' => (
+            "2x",
             "2P visible notes",
             "2P visible notes; values reference #WAVxx.",
         ),
         b'3' => (
+            "3x",
             "1P invisible notes",
             "1P invisible notes; values reference #WAVxx.",
         ),
         b'4' => (
+            "4x",
             "2P invisible notes",
             "2P invisible notes; values reference #WAVxx.",
         ),
-        b'5' => ("1P long notes", "1P long notes; values reference #WAVxx."),
-        b'6' => ("2P long notes", "2P long notes; values reference #WAVxx."),
-        b'D' => ("1P mines", "1P mines; values reference #WAVxx."),
-        b'E' => ("2P mines", "2P mines; values reference #WAVxx."),
+        b'5' => (
+            "5x",
+            "1P long notes",
+            "1P long notes; values reference #WAVxx.",
+        ),
+        b'6' => (
+            "6x",
+            "2P long notes",
+            "2P long notes; values reference #WAVxx.",
+        ),
+        b'D' => ("Dx", "1P mines", "1P mines; values reference #WAVxx."),
+        b'E' => ("Ex", "2P mines", "2P mines; values reference #WAVxx."),
         _ => return None,
     };
     Some(ChannelDoc {
-        code: "1Z",
+        code: group,
         title,
         summary,
         link: MEMO,
@@ -912,24 +924,29 @@ const fn note_channel_doc(code: &str) -> Option<ChannelDoc> {
 /// `SP` spacing factor is a standard speed channel here, not an extension.
 /// The manual entry linked from each item is the authority.
 fn extension_channel_doc(code: &str) -> Option<ChannelDoc> {
-    let (title, summary) = match code {
+    let (group, title, summary) = match code {
         "ST" => (
+            "ST",
             "ST bar lines",
             "`KaleidBeat`: draws one extra bar line per object; the automatic measure-start lines stay (preserved verbatim).",
         ),
         "SF" | "17" => (
+            "SF/17",
             "SF free zone (1P)",
             "`KaleidBeat`: one-shot 1P scratch free-zone declaration; unlike the legacy 17 it needs no era inference (preserved verbatim).",
         ),
         "SH" | "27" => (
+            "SH/27",
             "SH free zone (2P)",
             "`KaleidBeat`: one-shot 2P scratch free-zone declaration; unlike the legacy 27 it needs no era inference (preserved verbatim).",
         ),
         "SG" => (
+            "SG",
             "SG free zone pair (1P)",
             "`KaleidBeat`: paired 1P free-zone start/end, written like LNTYPE 1 (the manual recommends this form over 17) (preserved verbatim).",
         ),
         "SI" => (
+            "SI",
             "SI free zone pair (2P)",
             "`KaleidBeat`: paired 2P free-zone start/end, written like LNTYPE 1 (the manual recommends this form over 27) (preserved verbatim).",
         ),
@@ -943,22 +960,27 @@ fn extension_channel_doc(code: &str) -> Option<ChannelDoc> {
             }
             match first {
                 b'F' | b'G' => (
+                    "F-O",
                     "`KaleidBeat` potion notes",
                     "`KaleidBeat`: recovery note; the value is the recovery percentage (clamped at 100) and the note never counts toward TOTAL (preserved verbatim).",
                 ),
                 b'H' | b'I' => (
+                    "F-O",
                     "`KaleidBeat` dummy taps",
                     "`KaleidBeat`: display-only tap; no judgment, gauge, score, or empty-POOR effect, but it counts as lane usage for mode detection (preserved verbatim).",
                 ),
                 b'J' | b'K' => (
+                    "F-O",
                     "`KaleidBeat` dummy long notes",
                     "`KaleidBeat`: display-only long note; same display-only behavior as dummy taps (preserved verbatim).",
                 ),
                 b'L' | b'M' => (
+                    "F-O",
                     "`KaleidBeat` dummy mines",
                     "`KaleidBeat`: display-only mine; never damages the gauge and is removed with mineMode REMOVE (preserved verbatim).",
                 ),
                 b'N' | b'O' => (
+                    "F-O",
                     "`KaleidBeat` dummy potions",
                     "`KaleidBeat`: display-only recovery object; no gauge effect (preserved verbatim).",
                 ),
@@ -967,7 +989,7 @@ fn extension_channel_doc(code: &str) -> Option<ChannelDoc> {
         }
     };
     Some(ChannelDoc {
-        code: "ST",
+        code: group,
         title,
         summary,
         link: KALEID,

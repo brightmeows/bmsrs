@@ -409,42 +409,6 @@ impl SymbolIndex {
         self.references.insert(pos, reference);
     }
 
-    /// Remove all definitions and references on one line.
-    pub(crate) fn remove_line(&mut self, line: u32) {
-        let start = SourcePos::new(line, 0);
-        let end = SourcePos::new(line.saturating_add(1), 0);
-
-        let definition_keys: Vec<_> = self
-            .definitions
-            .range(start..end)
-            .map(|(pos, _)| *pos)
-            .collect();
-        for pos in definition_keys {
-            if let Some(definition) = self.definitions.remove(&pos) {
-                remove_key(
-                    &mut self.definition_keys,
-                    (definition.kind, definition.id),
-                    pos,
-                );
-            }
-        }
-
-        let reference_keys: Vec<_> = self
-            .references
-            .range(start..end)
-            .map(|(pos, _)| *pos)
-            .collect();
-        for pos in reference_keys {
-            if let Some(reference) = self.references.remove(&pos) {
-                remove_key(
-                    &mut self.reference_keys,
-                    (reference.kind, reference.id),
-                    pos,
-                );
-            }
-        }
-    }
-
     /// Convert an absolute offset into `(line, line_offset)`.
     fn position(&self, offset: TextSize) -> Option<(u32, u32)> {
         let line = self
@@ -462,20 +426,5 @@ impl SymbolIndex {
             line_start + TextSize::from(start),
             line_start + TextSize::from(end),
         ))
-    }
-}
-
-/// Remove one position from a key map, dropping the key when it becomes empty.
-fn remove_key(
-    map: &mut BTreeMap<(SymbolKind, SymbolId), BTreeSet<SourcePos>>,
-    key: (SymbolKind, SymbolId),
-    pos: SourcePos,
-) {
-    let empty = map.get_mut(&key).is_some_and(|positions| {
-        positions.remove(&pos);
-        positions.is_empty()
-    });
-    if empty {
-        map.remove(&key);
     }
 }

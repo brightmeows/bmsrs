@@ -123,48 +123,13 @@ pub fn split_lines(text: &str) -> Vec<RawLine<'_>> {
     lines
 }
 
-/// Return the line beginning at `start`.
-pub fn raw_line_at(text: &str, start: usize) -> Option<RawLine<'_>> {
-    let bytes = text.as_bytes();
-    let mut index = start;
-    while index < bytes.len()
-        && bytes.get(index) != Some(&b'\n')
-        && bytes.get(index) != Some(&b'\r')
-    {
-        index += 1;
-    }
-    let newline_end = if bytes.get(index) == Some(&b'\r') && bytes.get(index + 1) == Some(&b'\n') {
-        index + 2
-    } else if index < bytes.len() {
-        index + 1
-    } else {
-        index
-    };
-    Some(RawLine {
-        body: text.get(start..index)?,
-        newline: text.get(index..newline_end)?,
-        start,
-    })
-}
-
-/// Lex line by line, returning the scan state after each line.
-pub fn lex_with_states<'a>(
-    text: &'a str,
-    options: &SyntaxOptions,
-) -> (Vec<LineData<'a>>, Vec<ScanState>) {
-    let mut state = ScanState::default();
-    let mut lines = Vec::new();
-    let mut states = Vec::new();
-    for line in split_lines(text) {
-        lines.push(lex_line(line, &mut state, options));
-        states.push(state);
-    }
-    (lines, states)
-}
-
 /// Lex line by line.
 pub fn lex<'a>(text: &'a str, options: &SyntaxOptions) -> Vec<LineData<'a>> {
-    lex_with_states(text, options).0
+    let mut state = ScanState::default();
+    split_lines(text)
+        .into_iter()
+        .map(|line| lex_line(line, &mut state, options))
+        .collect()
 }
 
 /// Lex one line.

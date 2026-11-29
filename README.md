@@ -26,8 +26,9 @@ The project uses Rust 2024 edition with MSRV 1.95.
 bmsrs implements the BMS text family (including `.bmc` and `.bmd`) and the
 BMSON v0/v1/v2 schemas. It also recognizes the KaleidBeat dialect, whose format
 manual is not a website: it ships inside the player's release archive. The
-library keeps judging, scoring, gauge, and playback policy in the player; the
-sidecars carry the dialect metadata and source structures.
+library keeps judging, scoring, gauge, and playback policy in the consumer's
+player; `bmsrs-player` only simulates and queries. The sidecars carry the
+dialect metadata and source structures.
 
 | Area | Source |
 |------|--------|
@@ -56,7 +57,7 @@ and editor data. `bmsrs-bms-writer` rewrites `Bms` canonically as BMS text.
 
 | Crate | Responsibility |
 |-------|----------------|
-| `bmsrs-bms-source` | BMS source-text layer: bytes, encoding, line index, byte-faithful editing |
+| `bmsrs-bms-source` | BMS source-text layer: bytes, encoding, line index, byte-preserving render |
 | `bmsrs-bms-syntax` | BMS syntax layer: rowan CST, lexing, control-flow queries |
 | `bmsrs-bms-values` | BMS single-line syntax and typed values |
 | `bmsrs-bms-values-derive` | `#[derive(BmsTokenAttr)]` and `#[derive(BmsIndexNewtype)]` proc-macro |

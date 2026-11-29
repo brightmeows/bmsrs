@@ -256,8 +256,7 @@ impl BmsChannel {
     ///
     /// Known non-note channels return their canonical number (such as `"01"`
     /// or `"SC"`); variants carrying a raw index return the uppercase form of
-    /// that index. Used by line-level editing when assembling the address
-    /// segment.
+    /// that index. Used when assembling a message address segment.
     #[must_use]
     pub fn as_str(&self) -> std::borrow::Cow<'_, str> {
         match self {

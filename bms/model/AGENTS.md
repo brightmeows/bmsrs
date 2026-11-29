@@ -5,7 +5,7 @@
 Whole-file BMS model. `Bms` aggregates metadata, gameplay, timing, display,
 audio, visual, messages, and fallback headers. Input is a flat `BmsToken`
 stream; output is the faithful `Bms` model. This crate does not know about the
-CST, control flow, encoding, or line editing.
+CST, control flow, encoding, or line indexing.
 
 ## Design philosophy
 

@@ -35,64 +35,21 @@ impl LineEnding {
             Self::CrLf => unit * 2,
         }
     }
-
-    /// Append this terminator's bytes to `out`.
-    pub(crate) fn append_to(self, out: &mut Vec<u8>, encoding: SourceEncoding) {
-        /// Write one ASCII unit in the encoding's unit width and endianness.
-        fn push_unit(out: &mut Vec<u8>, value: u8, encoding: SourceEncoding) {
-            let wide = u32::from(value);
-            if let Some(big_endian) = encoding.utf32_big_endian() {
-                let bytes = if big_endian {
-                    wide.to_be_bytes()
-                } else {
-                    wide.to_le_bytes()
-                };
-                out.extend_from_slice(&bytes);
-            } else if let Some(little_endian) = encoding.utf16_little_endian() {
-                let unit = u16::from(value);
-                let bytes = if little_endian {
-                    unit.to_le_bytes()
-                } else {
-                    unit.to_be_bytes()
-                };
-                out.extend_from_slice(&bytes);
-            } else {
-                out.push(value);
-            }
-        }
-        match self {
-            Self::None => {}
-            Self::Lf => push_unit(out, 0x0A, encoding),
-            Self::Cr => push_unit(out, 0x0D, encoding),
-            Self::CrLf => {
-                push_unit(out, 0x0D, encoding);
-                push_unit(out, 0x0A, encoding);
-            }
-        }
-    }
 }
 
 /// A line in a document.
 ///
-/// A line consists of four segments: prefix trivia, content span, suffix
-/// trivia, and line terminator. Unedited lines use their raw bytes when written
-/// back; edited lines use the replacement bytes recorded by
-/// [`Document::render`](crate::Document::render).
+/// A line consists of prefix trivia, content, suffix trivia, and a terminator.
+/// The document stores the raw byte range and classification; it never
+/// re-encodes a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
-    /// Raw byte range, including the terminator; inserted lines have an empty
-    /// range.
+    /// Raw byte range, including the terminator.
     pub(crate) span: Range<usize>,
     /// Line terminator.
     pub(crate) terminator: LineEnding,
-    /// Content span in the raw bytes; `None` for blank lines, comment-only
-    /// lines, and inserted lines.
-    pub(crate) content: Option<Range<usize>>,
     /// Semantic classification of the line.
     pub(crate) kind: LineKind,
-    /// Full line bytes after editing, including the terminator; `None` means
-    /// use the raw bytes.
-    pub(crate) replacement: Option<Vec<u8>>,
 }
 
 impl Line {
@@ -112,12 +69,6 @@ impl Line {
     #[must_use]
     pub const fn is_trivia(&self) -> bool {
         self.kind.is_trivia()
-    }
-
-    /// Return whether the line content was edited.
-    #[must_use]
-    pub const fn is_edited(&self) -> bool {
-        self.replacement.is_some()
     }
 }
 

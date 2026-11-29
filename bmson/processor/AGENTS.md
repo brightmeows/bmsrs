@@ -45,8 +45,8 @@ See the internal `slice` module.
 | Release notes | `up: true` maps to the core `NoteRole::Release` and no longer lives in `BmsonNoteExt` |
 | Key count | `ChartInfo.key_count` is inferred from `mode_hint`; unknown or extension hints give `None` |
 | Resource paths | `SoundChannel`/`mine_channels`/`key_channels`/BGA/image paths all go through `normalize_path`, which delegates to `bmsrs_chart::sanitize_asset_path`: absolute paths, drive prefixes, `..`, NUL, and empty paths are rejected; backslashes are treated as separators |
-| Chart hints | `judge_multiplier`, `life_multiplier`, and `life_deltas` are set through `ChartData::with_hints`; a non-finite value returns `ProcessError::ChartData` |
-| Metadata | `subartists`, `title_image`, and `judge_rank` (as `JudgeRankSpec` with the `BmsonJudgeRank` kind) map to `ChartInfo`; `ln_mode` was removed, beatoraja `t` overrides `ln_type_hint`, and the chart-level hint carries `None` through when the source omits the field |
+| Chart hints | `ln_type_hint`, `ln_judge_hint`, `ln_life_hint`, and the deltas are set through `ChartData::with_hints`; a non-finite life delta returns `ProcessError::ChartData` |
+| Metadata | `subartists`, `title_image`, `judge_rank` (as `JudgeRank::BmsonMultiplier`), and `total` (as `GaugeTotal::PercentOfDefault`) map to `ChartInfo`; `ln_mode` was removed, beatoraja `t` overrides `ln_type_hint`, and the chart-level hint carries `None` through when the source omits the field |
 | Resolution fallback | `resolution: 0` falls back to 240 with `ZeroResolutionFallback`; negative JSON values take their absolute value at deserialization |
 
 ## Known limitations
@@ -56,7 +56,7 @@ feature is missing by accident.
 
 | Item | Status | Reassess when |
 |------|--------|---------------|
-| KaleidBeat free zones | `free_zone_channels` is typed into `BmsonKaleid` and exposed through `Processed`; free-zone judgment semantics stay in the player | a player needs a shared free-zone evaluation model |
+| KaleidBeat free zones | `free_zone_channels` is typed into `BmsonKaleid` and exposed through `Processed`; free-zone judgment semantics stay in the consumer's player | a player needs a shared free-zone evaluation model |
 | BMSON MSS | `Long + Release` is exposed as a descriptive note point; there is no dedicated MSS judgment state | a player implements MSS scoring or input |
 | Layer-event `condition` / `interval` / `id_set` | clip selection conditions are not modeled; `bga_sequence` clips and clip references (poor/layer) are modeled, so poor animations still play the referenced clip | an imported chart needs condition-driven clip selection |
 
@@ -64,4 +64,4 @@ feature is missing by accident.
 
 | Case | bmsrs default | Other engine | Where |
 |------|---------------|--------------|-------|
-| `info.total` | `ChartInfo.total_percent` keeps the raw percentage and `ChartInfo.total` stays `None` | bmz-player converts it to a concrete gauge total against beatoraja's note-count formula | `total_percent` |
+| `info.total` | `ChartInfo.total` carries `GaugeTotal::PercentOfDefault`; no note-count formula is applied, and the concrete gauge total is left to the caller | bmz-player converts it to a concrete gauge total against beatoraja's note-count formula | `GaugeTotal` |

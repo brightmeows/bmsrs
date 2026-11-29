@@ -15,8 +15,8 @@ use bmsrs_bmson_processor::layout::{Beat, GenericLayout, Layout as _, Pms};
 use bmsrs_bmson_processor::{BmsonNoteExt, ProcessError, ProcessWarning, Processor};
 use bmsrs_chart::mode::{Lane, NoteSide};
 use bmsrs_chart::{
-    BgaLayer, BgaResourceContent, Event, EventKind, LnJudgeHint, LnLifeHint, LnTypeHint, Note,
-    NoteKind, NoteRole,
+    BgaLayer, BgaResourceContent, ChartError, Event, EventKind, GaugeTotal, JudgeRank, LnJudgeHint,
+    LnLifeHint, LnTypeHint, Note, NoteKind, NoteRole,
 };
 
 type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
@@ -311,10 +311,8 @@ fn process_rejects_parent_directory_path() {
 
     assert!(matches!(
         result,
-        Err(ProcessError::UnsafePath {
-            reason: "parent directory traversal",
-            ..
-        })
+        Err(ProcessError::ChartData(ChartError::UnsafePath(error)))
+            if error.reason == "parent directory traversal"
     ));
 }
 
@@ -330,10 +328,8 @@ fn process_rejects_absolute_path() {
 
     assert!(matches!(
         result,
-        Err(ProcessError::UnsafePath {
-            reason: "absolute path",
-            ..
-        })
+        Err(ProcessError::ChartData(ChartError::UnsafePath(error)))
+            if error.reason == "absolute path"
     ));
 }
 
@@ -349,10 +345,7 @@ fn process_rejects_nul_path() {
 
     assert!(matches!(
         result,
-        Err(ProcessError::UnsafePath {
-            reason: "NUL byte",
-            ..
-        })
+        Err(ProcessError::ChartData(ChartError::UnsafePath(error))) if error.reason == "NUL byte"
     ));
 }
 
@@ -1289,14 +1282,14 @@ fn process_poor_event_referencing_sequence_clip() -> TestResult {
 }
 
 #[test]
-fn bmson_total_percent_stays_uninterpreted() -> TestResult {
+fn bmson_total_stays_uninterpreted() -> TestResult {
     let mut bmson = make_simple_bmson();
     bmson.chart_data.life_multiplier = 1.2;
     let processed = Processor::process_default(&bmson)?;
 
     let info = processed.value.chart.chart_info();
-    assert_eq!(info.total_percent, Some(120.0));
-    assert_eq!(info.total, None);
+    assert_eq!(info.total, Some(GaugeTotal::PercentOfDefault(120.0)));
+    assert_eq!(info.judge_rank, Some(JudgeRank::BmsonMultiplier(1.0)));
     Ok(())
 }
 

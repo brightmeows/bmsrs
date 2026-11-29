@@ -3,9 +3,9 @@
 //! [`Writer`] regenerates BMS text from the structured [`Bms`] model. The
 //! output is **canonical**: headers are emitted grouped by domain, and channel
 //! lines are sorted and merged by (measure, channel); comments, original line
-//! formatting, and blank lines are not preserved. For byte-faithful line-level
-//! editing, use `bmsrs-bms-source`'s line editing instead; this crate is the fallback
-//! rewrite after structural changes.
+//! formatting, and blank lines are not preserved. Keep the original source text
+//! when byte fidelity matters; this crate is the canonical rewrite after
+//! structural changes.
 //!
 //! # Pipeline
 //!

@@ -6,8 +6,17 @@ Pure simulation layer for `Chart<T>`. Derives timing, scroll caches, and a
 stable note index from the chart event stream, then exposes time, event, note,
 and viewport queries.
 
-**No I/O, rendering, judging, or scoring.** Judgment policy belongs to the
-caller.
+**No I/O, rendering, judging, scoring, gauge computation, or TOTAL resolution.**
+Judgment and gauge policy belong to the caller.
+
+## Gauge and TOTAL boundary
+
+`Player` does not read `ChartInfo.total` or `GaugeTotal`, does not count notes
+for a gauge, and does not apply the BMS `#TOTAL` or BMSON `life_multiplier`
+formulas. `ChartInfo` carries source values only. The consumer chooses the gauge
+type, note-count rules, missing-value fallback, and clamping. If a shared gauge
+model becomes necessary, put it in a separate crate or the consumer layer, not
+in this simulation layer.
 
 ## Time and data model
 

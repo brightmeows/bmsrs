@@ -3,7 +3,7 @@
 //! [`Player<T, C>`] wraps a [`Chart<T, C>`] and derives its timing track, scroll
 //! caches, and note index from the chart's event stream. It provides time,
 //! event, scroll, and note queries for game rendering and scheduling, but does
-//! not judge, render, or perform I/O.
+//! not judge, score, compute gauge or TOTAL, render, or perform I/O.
 //!
 //! # Time model
 //!
@@ -18,6 +18,14 @@
 //! [`NotePoint`]s. It does not decide whether a note is judged: `Normal +
 //! Release` is a release keysound/BSS marker, `Long + Release` is an MSS
 //! endpoint that the caller resolves with its Ln/Cn/Hcn policy.
+//!
+//! # Gauge and TOTAL policy
+//!
+//! The player does not read [`bmsrs_chart::ChartInfo::total`], count notes for
+//! a gauge, or apply the BMS `#TOTAL` / BMSON `life_multiplier` formulas. Those
+//! are source facts; the consumer chooses the gauge type, note-count rules,
+//! fallback, and clamping. A shared gauge model belongs in a separate crate or
+//! the consumer layer, not in this simulation layer.
 //!
 //! # Usage
 //!

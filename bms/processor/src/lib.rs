@@ -56,8 +56,8 @@ use bmsrs_bms_values::{
 };
 use bmsrs_chart::{
     BgaResourceContent, BpmLookup, Chart, ChartData, ChartError, ChartHints, ChartInfo, Event,
-    EventKind, JudgeRankKind, JudgeRankSpec, Lane, Note, NoteKind, NoteSide, SongInfo,
-    SwBgaResource, SwBgaResourceId, TimingTrack, TimingTrackError, sanitize_asset_path,
+    EventKind, GaugeTotal, JudgeRank, Lane, Note, NoteKind, NoteSide, SongInfo, SwBgaResource,
+    SwBgaResourceId, TimingTrack, TimingTrackError, sanitize_asset_path,
 };
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
@@ -99,7 +99,7 @@ pub enum ProcessError {
     /// Chart data construction or validation failed.
     ///
     /// This includes unsafe resource paths, non-finite chart metadata, and
-    /// non-finite chart hints.
+    /// non-finite life deltas.
     #[error(transparent)]
     ChartData(#[from] ChartError),
     /// Initial BPM is zero.
@@ -691,12 +691,8 @@ impl BmsConverter<'_> {
         let mut bga_resources: Vec<BgaResourceContent> = bmp_map
             .values()
             .map(|e| {
-                let path = sanitize_asset_path(std::path::Path::new(&e.path)).map_err(|error| {
-                    ProcessError::ChartData(ChartError::UnsafePath {
-                        path: error.path,
-                        reason: error.reason,
-                    })
-                })?;
+                let path = sanitize_asset_path(std::path::Path::new(&e.path))
+                    .map_err(|error| ProcessError::ChartData(ChartError::from(error)))?;
                 Ok(BgaResourceContent::File { path, crop: e.crop })
             })
             .collect::<Result<_, ProcessError>>()?;
@@ -714,14 +710,8 @@ impl BmsConverter<'_> {
         // Judgment difficulty: #DEFEXRANK (percentage) refines #RANK (engine
         // specific index), so it wins when both are present.
         let judge_rank = match (self.bms.gameplay.def_ex_rank, self.bms.gameplay.rank) {
-            (Some(value), _) => Some(JudgeRankSpec {
-                value,
-                kind: JudgeRankKind::DefExRank,
-            }),
-            (None, Some(rank)) => Some(JudgeRankSpec {
-                value: rank_value(rank),
-                kind: JudgeRankKind::BmsRank,
-            }),
+            (Some(value), _) => Some(JudgeRank::DefExRank(value)),
+            (None, Some(rank)) => Some(JudgeRank::BmsRank(rank_value(rank))),
             (None, None) => None,
         };
         Ok((
@@ -760,8 +750,7 @@ impl BmsConverter<'_> {
                 video,
                 key_count: key_count(&self.events),
                 judge_rank,
-                total: self.bms.gameplay.total,
-                total_percent: None,
+                total: self.bms.gameplay.total.map(GaugeTotal::Concrete),
                 volwav_percent: self.volwav_percent(),
             },
         ))
@@ -779,12 +768,7 @@ impl BmsConverter<'_> {
         path.map(|raw| {
             sanitize_asset_path(std::path::Path::new(raw))
                 .map(|safe| safe.to_string_lossy().into_owned())
-                .map_err(|error| {
-                    ProcessError::ChartData(ChartError::UnsafePath {
-                        path: error.path,
-                        reason: error.reason,
-                    })
-                })
+                .map_err(|error| ProcessError::ChartData(ChartError::from(error)))
         })
         .transpose()
     }
@@ -848,6 +832,9 @@ impl BmsConverter<'_> {
     }
 
     /// Warn when `#TOTAL` is undefined, or defined at 60 or less.
+    ///
+    /// The processor does not synthesize a missing or invalid `#TOTAL`; the
+    /// consumer owns the gauge formula and fallback.
     fn collect_total_warnings(&mut self) {
         match self.bms.gameplay.total {
             None => self
@@ -925,14 +912,14 @@ impl BmsConverter<'_> {
 }
 
 /// Return the numeric `#RANK` index of a [`Rank`] variant.
-const fn rank_value(rank: Rank) -> f64 {
+const fn rank_value(rank: Rank) -> u8 {
     match rank {
-        Rank::VeryHard => 0.0,
-        Rank::Hard => 1.0,
-        Rank::Normal => 2.0,
-        Rank::Easy => 3.0,
-        Rank::VeryEasy => 4.0,
-        Rank::Other(n) => n as f64,
+        Rank::VeryHard => 0,
+        Rank::Hard => 1,
+        Rank::Normal => 2,
+        Rank::Easy => 3,
+        Rank::VeryEasy => 4,
+        Rank::Other(n) => n,
     }
 }
 

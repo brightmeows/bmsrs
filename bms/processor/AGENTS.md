@@ -67,7 +67,7 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 | Negative `#STOP` values | clamped to `0` and skipped with a warning; beatoraja (jbms-parser) takes the absolute value instead, deliberately not followed |
 | `process_default` layout | Uses `DscOctFp` when `#OCT/FP` is true, otherwise `Bme`; `#PLAYER` is still ignored, and modes such as PMS go through `process_with(bms, PmsLayout::detect(bms))` |
 | `key_count` | Sum of the maximum `Lane::Key` number per side across the event stream; `None` when there are no key notes |
-| Judge/life multipliers | BMS `#RANK`/`#TOTAL` are not converted into the multiplier fields; they enter `ChartInfo.judge_rank`/`ChartInfo.total` as raw values instead, and both multiplier fields stay `None` for BMS |
+| Judge/life facts | BMS `#RANK`/`#DEFEXRANK` enter `ChartInfo.judge_rank` as `JudgeRank::BmsRank`/`DefExRank`; `#TOTAL` enters `ChartInfo.total` as `GaugeTotal::Concrete`. `ChartHints` carries no judge/life multiplier. Missing `#TOTAL` emits `MissingTotal` and stays `None`; no auto formula is applied |
 | Undefined reference warnings | Undefined BMP/TEXT/SWBGA/EXRANK references emit `MissingBmpDefinition`/`MissingTextDefinition`/`MissingSwBgaDefinition`/`MissingExRankDefinition` with the resolved key and tick; the corresponding event is dropped or carries a clear/blank semantics |
 | `#PATH_WAV` | Joined when constructing `AudioAsset.path`; the raw prefix stays in `Processed.audio.path_wav`; an absolute prefix makes the joined path unsafe and the process fails |
 | Resource paths | Audio, BGA, video, and `ChartInfo` image paths go through `bmsrs_chart::sanitize_asset_path`: backslashes are treated as separators; absolute paths, drive prefixes, `..`, NUL, and empty paths reach `ChartError::UnsafePath` |
@@ -83,9 +83,9 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 
 The following fields are parsed by the parser into `Bms` but **deliberately not**
 converted into `Chart` by the processor. Their semantics belong to
-engine-specific judging, life, and playback logic, which is the player layer's
-responsibility. Raw values enter the `Processed.gameplay` / `Processed.audio`
-sidecars, and the corresponding `Chart` slots stay `None`.
+engine-specific judging, life, and playback logic, which is the consumer's
+player layer's responsibility. Raw values enter the `Processed.gameplay` /
+`Processed.audio` sidecars, and the corresponding `Chart` slots stay `None`.
 
 | Field | Source | Why deferred |
 |-------|--------|--------------|
@@ -100,8 +100,8 @@ feature is missing by accident.
 | Item | Status | Reassess when |
 |------|--------|---------------|
 | `#CDDA` / `#MIDIFILE` | only stored in the `audio` sidecar; no playback abstraction | a player needs CD or MIDI sources |
-| KaleidBeat free zones | BMS text carries them as `BmsChannel::Extension`; `BmsKaleid.objects` holds them as `KaleidObjectKind::FreeZone`, and free-zone judgment semantics stay in the player | a player needs a shared free-zone evaluation model |
-| KaleidBeat conditional branches | structure, conditions, and branch rows are preserved; condition evaluation, DEFAULT-based scoring, and branch replay stay in the player | a player needs the shared evaluation model |
+| KaleidBeat free zones | BMS text carries them as `BmsChannel::Extension`; `BmsKaleid.objects` holds them as `KaleidObjectKind::FreeZone`, and free-zone judgment semantics stay in the consumer's player | a player needs a shared free-zone evaluation model |
+| KaleidBeat conditional branches | structure, conditions, and branch rows are preserved; condition evaluation, DEFAULT-based scoring, and branch replay stay in the consumer's player | a player needs the shared evaluation model |
 | BMD synthesis audio | synthetic `AudioAsset.path` values (`bmd:<wav-id>`) and `BmsKaleid.synth`; a player without the sidecar sees them as missing files, and the processor never probes those paths | a generic player needs a first-class synth source |
 | BGM layering | BGM events stay separate; only judgeable notes merge `NoteAudio`; beatoraja (`bgnotes`) and bmz-player (`bgm_events`) keep them separate as well | a real chart needs BGM layers merged |
 | Warning precision | line-level `SourceSpan`; the exact note or cell is not stored; jbms-parser logs are line-based and bmz-player warnings carry keys but no cells | an editor needs cell-level warning highlighting |

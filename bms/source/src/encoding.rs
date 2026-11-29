@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use encoding_rs::Encoding;
 
-/// A source-text encoding that can be used for editing and write-back.
+/// A source-text encoding used for lossless decoding.
 ///
 /// Construction validates two requirements:
 ///
@@ -342,30 +342,6 @@ impl SourceEncoding {
         }
     }
 
-    /// Encode text as bytes.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`UnmappableCharacter`] when the text contains characters this
-    /// encoding cannot represent. Unlike [`Encoding::encode`], it does not
-    /// replace unmappable characters with numeric character references.
-    pub fn encode(self, text: &str) -> Result<Vec<u8>, UnmappableCharacter> {
-        match self.0 {
-            Inner::Encoding(encoding) => {
-                let (bytes, _, had_unmappable) = encoding.encode(text);
-                if had_unmappable {
-                    Err(UnmappableCharacter {
-                        encoding: encoding.name(),
-                    })
-                } else {
-                    Ok(bytes.into_owned())
-                }
-            }
-            // Every `char` is representable in UTF-32.
-            Inner::Utf32 { big_endian } => Ok(encode_utf32(text, big_endian)),
-        }
-    }
-
     /// Return the length of this encoding's BOM at the start of the file.
     pub(crate) fn bom_len(self, bytes: &[u8]) -> usize {
         match self.0 {
@@ -410,21 +386,6 @@ fn decode_utf32(bytes: &[u8], big_endian: bool) -> (Cow<'_, str>, bool) {
     (Cow::Owned(text), had_errors)
 }
 
-/// Encode text as UTF-32 bytes.
-fn encode_utf32(text: &str, big_endian: bool) -> Vec<u8> {
-    let mut out = Vec::with_capacity(text.len() * 4);
-    for character in text.chars() {
-        let value = u32::from(character);
-        let bytes = if big_endian {
-            value.to_be_bytes()
-        } else {
-            value.to_le_bytes()
-        };
-        out.extend_from_slice(&bytes);
-    }
-    out
-}
-
 /// Encoding detection result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DetectedEncoding {
@@ -464,14 +425,6 @@ pub enum DetectionMethod {
 pub struct UnsupportedEncoding {
     /// Name of the rejected encoding.
     pub name: &'static str,
-}
-
-/// The text contains characters the target encoding cannot represent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("text cannot be represented in {encoding}")]
-pub struct UnmappableCharacter {
-    /// Target encoding name.
-    pub encoding: &'static str,
 }
 
 /// Scan for a `#CHARSET` or `%CHARSET` directive at the start of a line.

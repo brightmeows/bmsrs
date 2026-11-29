@@ -85,7 +85,14 @@ fn header_doc_matches_at_bga() {
 #[test]
 fn channel_doc_matches_note_group() {
     let found = bmsrs_bms_analysis::Docs::channel("11");
-    assert_eq!(found.map(|doc| doc.title), Some("1P visible notes"));
+    assert_eq!(
+        found.map(|doc| (doc.code, doc.title)),
+        Some(("1x", "1P visible notes"))
+    );
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("D1").map(|doc| doc.code),
+        Some("Dx")
+    );
 }
 
 #[test]
@@ -97,66 +104,6 @@ fn noncanonical_message_line_indexes_references() {
             .references_for(SymbolKind::Wav, "01")
             .count(),
         2
-    );
-}
-
-#[test]
-fn update_refreshes_diagnostics_and_index() {
-    let mut analysis = Analysis::from_text("#TITLE A\n");
-    analysis.update("#WAV01 a.wav\n#00111:0100\n");
-    assert_eq!(
-        analysis
-            .index()
-            .definitions_for(SymbolKind::Wav, "01")
-            .count(),
-        1
-    );
-    assert_eq!(
-        analysis
-            .index()
-            .references_for(SymbolKind::Wav, "01")
-            .count(),
-        1
-    );
-    assert_eq!(analysis.diagnostics().len(), 0);
-
-    analysis.update("#WAV01 a.wav\n#00111:0200\n");
-    assert!(
-        analysis
-            .diagnostics()
-            .iter()
-            .any(|diagnostic| diagnostic.message().contains("undefined WAV 02"))
-    );
-}
-
-#[test]
-fn update_shifts_line_starts_for_later_entries() {
-    let mut analysis = Analysis::from_text("#WAV01 a.wav\n#00111:0100\n#WAV02 b.wav\n");
-    analysis.update("#WAV01 a-longer.wav\n#00111:0100\n#WAV02 b.wav\n");
-
-    assert_eq!(
-        analysis
-            .index()
-            .definitions_for(SymbolKind::Wav, "02")
-            .count(),
-        1
-    );
-    assert_eq!(
-        analysis
-            .index()
-            .references_for(SymbolKind::Wav, "01")
-            .count(),
-        1
-    );
-
-    let offset = analysis.text().find("WAV02").unwrap();
-    let text_offset = bmsrs_bms_syntax::TextSize::from(u32::try_from(offset).unwrap());
-    assert_eq!(
-        analysis
-            .index()
-            .definition_at(text_offset)
-            .map(bmsrs_bms_analysis::SymbolDefinition::id),
-        Some("02")
     );
 }
 
@@ -297,6 +244,14 @@ fn kaleid_extension_channels_have_hover_docs() {
             "{code}"
         );
     }
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("F1").map(|doc| doc.code),
+        Some("F-O")
+    );
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("SF").map(|doc| doc.code),
+        Some("SF/17")
+    );
     // Every dialect entry links to the contract document, not the repo root.
     for code in ["ST", "SF", "SG", "SH", "SI", "F1", "J1"] {
         assert!(
