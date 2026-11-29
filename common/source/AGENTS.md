@@ -1,10 +1,13 @@
-# bmsrs-bms-source
+# bmsrs-source
 
 ## Role
 
-BMS source-text layer: raw bytes, encoding detection, and line indexing. It
-handles only the "bytes to lines" part and does not parse BMS syntax; headers,
-channels, and control flow belong to the CST in `bmsrs-bms-syntax`.
+Format-neutral source-text layer: raw bytes, encoding detection, and line
+indexing. It handles only the "bytes to lines" part and parses no chart
+syntax. Both pipelines read through it: the BMS CST in `bmsrs-bms-syntax`
+consumes `Document`, and the facade decodes BMSON JSON through the same
+`Document` for strict UTF-8 and BOM stripping. It is a `common/` crate and
+depends on no domain crate.
 
 ## Core invariants
 
@@ -45,7 +48,7 @@ line terminators never appear in the trailing byte of a multi-byte character
 
 ## Tests
 
-Completion: `cargo test -p bmsrs-bms-source` green.
+Completion: `cargo test -p bmsrs-source` green.
 
 ## Always / Ask / Never
 
@@ -67,4 +70,4 @@ Completion: `cargo test -p bmsrs-bms-source` green.
 - Perform encoding conversion, line-ending normalization, or BOM insertion and
   removal in the source layer
 - Re-encode the original bytes
-- Add BMS tokenizer, parser, or control-flow dependencies to this crate
+- Add any `bmsrs-bms-*` or `bmsrs-bmson-*` dependency to this crate

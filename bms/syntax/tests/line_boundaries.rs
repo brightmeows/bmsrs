@@ -1,4 +1,4 @@
-//! SyntaxLine-boundary consistency between `bmsrs-bms-source` and
+//! SyntaxLine-boundary consistency between `bmsrs-source` and
 //! `bmsrs-bms-syntax`.
 //!
 //! `SourceFile::parse_document` calls `Document::to_text()` and then splits
@@ -6,8 +6,8 @@
 //! text; otherwise the `TextRange` values in `Analysis` will be misaligned with
 //! document coordinates.
 
-use bmsrs_bms_source::Document;
 use bmsrs_bms_syntax::SourceFile;
+use bmsrs_source::Document;
 
 /// Assert that document lines and CST lines match text for text.
 fn assert_document_boundaries(document: &Document) {

@@ -45,7 +45,7 @@ repository does not vendor these external documents.
 
 | Input | Processing | Output |
 |-------|------------|--------|
-| BMS bytes | `bmsrs-bms-source`, `bmsrs-bms-syntax`, `bmsrs-bms-parser` | `Bms` |
+| BMS bytes | `bmsrs-source`, `bmsrs-bms-syntax`, `bmsrs-bms-parser` | `Bms` |
 | `Bms` | `bmsrs-bms-processor` | `Chart` |
 | BMSON JSON | `bmsrs-bmson-model`, `bmsrs-bmson-processor` | `Chart` |
 | `Chart` | `bmsrs-player` | timeline queries |
@@ -57,7 +57,6 @@ and editor data. `bmsrs-bms-writer` rewrites `Bms` canonically as BMS text.
 
 | Crate | Responsibility |
 |-------|----------------|
-| `bmsrs-bms-source` | BMS source-text layer: bytes, encoding, line index, byte-preserving render |
 | `bmsrs-bms-syntax` | BMS syntax layer: rowan CST, lexing, control-flow queries |
 | `bmsrs-bms-values` | BMS single-line syntax and typed values |
 | `bmsrs-bms-values-derive` | `#[derive(BmsTokenAttr)]` and `#[derive(BmsIndexNewtype)]` proc-macro |
@@ -68,6 +67,7 @@ and editor data. `bmsrs-bms-writer` rewrites `Bms` canonically as BMS text.
 | `bmsrs-bms-analysis` | diagnostics, symbol index, and editor data |
 | `bmsrs-bmson-model` | BMSON v0, v1, and v2 type definitions |
 | `bmsrs-bmson-processor` | `Bmson` to `Chart` |
+| `bmsrs-source` | format-neutral source-text layer: bytes, encoding, line index, byte-preserving render; read by both pipelines |
 | `bmsrs-chart` | format-agnostic `Chart<T>` central IR |
 | `bmsrs-player` | pure simulation layer for `Chart` |
 | `bmsrs-pipeline` | shared `Outcome`/`SourceSpan`/`Diagnostic` types |

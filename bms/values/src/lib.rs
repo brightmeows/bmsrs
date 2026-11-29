@@ -3,7 +3,7 @@
 //! This crate provides the lowest layer of the BMS parsing pipeline: it parses
 //! **one line** of text into structured tokens. Whole-file line splitting, the
 //! comment state machine, encoding, and line indexing belong to
-//! `bmsrs-bms-source` / `bmsrs-bms-syntax`.
+//! `bmsrs-source` / `bmsrs-bms-syntax`.
 //!
 //! # Structure
 //!

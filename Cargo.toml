@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "bms/source",
+    "common/source",
     "bms/syntax",
     "bms/analysis",
     "bms/model",
@@ -50,7 +50,7 @@ workspace = true
 
 [dependencies]
 bmsrs-bms-writer.workspace = true
-bmsrs-bms-source.workspace = true
+bmsrs-source.workspace = true
 bmsrs-bms-syntax.workspace = true
 bmsrs-bms-analysis.workspace = true
 bmsrs-bms-model.workspace = true
@@ -101,7 +101,7 @@ rowan = "0.17"
 
 # Local (path)
 bmsrs-bmson-model = { version = "0.0.3", path = "bmson/model" }
-bmsrs-bms-source = { version = "0.0.3", path = "bms/source" }
+bmsrs-source = { version = "0.0.3", path = "common/source" }
 bmsrs-bms-syntax = { version = "0.0.3", path = "bms/syntax" }
 bmsrs-bms-analysis = { version = "0.0.3", path = "bms/analysis" }
 bmsrs-bms-model = { version = "0.0.3", path = "bms/model" }
