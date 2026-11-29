@@ -44,7 +44,8 @@ See the internal `slice` module.
 | Layered notes | The same `(side, lane, tick)` across `SoundChannel`s merges into one `Note`, with audio layers collected in `NoteAudio`; mismatched long-note lengths produce a `LayeredNoteLengthMismatch` warning |
 | Release notes | `up: true` maps to the core `NoteRole::Release` and no longer lives in `BmsonNoteExt` |
 | Key count | `ChartInfo.key_count` is inferred from `mode_hint`; unknown or extension hints give `None` |
-| Resource paths | `SoundChannel`/`mine_channels`/`key_channels`/BGA/image paths all go through `normalize_path`: absolute paths, drive prefixes, `..`, NUL, and empty paths are rejected; backslashes become forward slashes |
+| Resource paths | `SoundChannel`/`mine_channels`/`key_channels`/BGA/image paths all go through `normalize_path`, which delegates to `bmsrs_chart::sanitize_asset_path`: absolute paths, drive prefixes, `..`, NUL, and empty paths are rejected; backslashes are treated as separators |
+| Chart hints | `judge_multiplier`, `life_multiplier`, and `life_deltas` are set through `ChartData::with_hints`; a non-finite value returns `ProcessError::ChartData` |
 | Metadata | `subartists`, `title_image`, and `judge_rank` (as `JudgeRankSpec` with the `BmsonJudgeRank` kind) map to `ChartInfo`; `ln_mode` was removed, beatoraja `t` overrides `ln_type_hint`, and the chart-level hint carries `None` through when the source omits the field |
 | Resolution fallback | `resolution: 0` falls back to 240 with `ZeroResolutionFallback`; negative JSON values take their absolute value at deserialization |
 
