@@ -85,7 +85,14 @@ fn header_doc_matches_at_bga() {
 #[test]
 fn channel_doc_matches_note_group() {
     let found = bmsrs_bms_analysis::Docs::channel("11");
-    assert_eq!(found.map(|doc| doc.title), Some("1P visible notes"));
+    assert_eq!(
+        found.map(|doc| (doc.code, doc.title)),
+        Some(("1x", "1P visible notes"))
+    );
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("D1").map(|doc| doc.code),
+        Some("Dx")
+    );
 }
 
 #[test]
@@ -297,6 +304,14 @@ fn kaleid_extension_channels_have_hover_docs() {
             "{code}"
         );
     }
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("F1").map(|doc| doc.code),
+        Some("F-O")
+    );
+    assert_eq!(
+        bmsrs_bms_analysis::Docs::channel("SF").map(|doc| doc.code),
+        Some("SF/17")
+    );
     // Every dialect entry links to the contract document, not the repo root.
     for code in ["ST", "SF", "SG", "SH", "SI", "F1", "J1"] {
         assert!(
