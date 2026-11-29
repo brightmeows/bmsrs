@@ -67,7 +67,7 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 | Negative `#STOP` values | clamped to `0` and skipped with a warning; beatoraja (jbms-parser) takes the absolute value instead, deliberately not followed |
 | `process_default` layout | Uses `DscOctFp` when `#OCT/FP` is true, otherwise `Bme`; `#PLAYER` is still ignored, and modes such as PMS go through `process_with(bms, PmsLayout::detect(bms))` |
 | `key_count` | Sum of the maximum `Lane::Key` number per side across the event stream; `None` when there are no key notes |
-| Judge/life multipliers | BMS `#RANK`/`#TOTAL` are not converted into the multiplier fields; they enter `ChartInfo.judge_rank`/`ChartInfo.total` as raw values instead, and both multiplier fields stay `None` for BMS |
+| Judge/life facts | BMS `#RANK`/`#DEFEXRANK` enter `ChartInfo.judge_rank` as `JudgeRank::BmsRank`/`DefExRank`; `#TOTAL` enters `ChartInfo.total` as `GaugeTotal::Concrete`. `ChartHints` carries no judge/life multiplier |
 | Undefined reference warnings | Undefined BMP/TEXT/SWBGA/EXRANK references emit `MissingBmpDefinition`/`MissingTextDefinition`/`MissingSwBgaDefinition`/`MissingExRankDefinition` with the resolved key and tick; the corresponding event is dropped or carries a clear/blank semantics |
 | `#PATH_WAV` | Joined when constructing `AudioAsset.path`; the raw prefix stays in `Processed.audio.path_wav`; an absolute prefix makes the joined path unsafe and the process fails |
 | Resource paths | Audio, BGA, video, and `ChartInfo` image paths go through `bmsrs_chart::sanitize_asset_path`: backslashes are treated as separators; absolute paths, drive prefixes, `..`, NUL, and empty paths reach `ChartError::UnsafePath` |

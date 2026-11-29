@@ -33,9 +33,9 @@ use std::time::Duration;
 use bmsrs_bmson_model::{BpmEvent, StopEvent as BmsonStopEvent};
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, Lane,
-    LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteAudio, NoteExt, NoteKind, NoteRole, NoteSide,
-    SongInfo, StopEvent, TimingTrack, TimingTrackError, sanitize_asset_path,
+    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, GaugeTotal,
+    JudgeRank, Lane, LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteAudio, NoteExt, NoteKind,
+    NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack, TimingTrackError, sanitize_asset_path,
 };
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
@@ -260,8 +260,6 @@ impl Processor {
             conv.audio_assets,
         )?
         .with_hints(ChartHints {
-            judge_multiplier: Some(bmson_data.judge_multiplier),
-            life_multiplier: Some(bmson_data.life_multiplier),
             ln_type_hint: bmson_data.ln_type_hint.map(ln_type_to_hint),
             ln_judge_hint: ln_judge_to_hint(bmson_data.ln_judge_hint),
             ln_life_hint: ln_life_to_hint(bmson_data.ln_life_hint),
@@ -887,14 +885,14 @@ fn build_chart_info(
         miss_text: None,
         // BMSON has no key-bound BGA animations.
         swbga_resources: Vec::new(),
-        judge_rank: Some(bmsrs_chart::JudgeRankSpec {
-            value: bmson.chart_data.judge_multiplier * 100.0,
-            kind: bmsrs_chart::JudgeRankKind::BmsonJudgeRank,
-        }),
+        judge_rank: Some(JudgeRank::BmsonMultiplier(
+            bmson.chart_data.judge_multiplier,
+        )),
         // BMSON carries no concrete #TOTAL: `info.total` is a percentage of
         // the engine's default gauge total, kept uninterpreted here.
-        total: None,
-        total_percent: Some(bmson.chart_data.life_multiplier * 100.0),
+        total: Some(GaugeTotal::PercentOfDefault(
+            bmson.chart_data.life_multiplier * 100.0,
+        )),
         volwav_percent: None,
         subartists: bmson
             .chart_info

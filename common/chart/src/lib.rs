@@ -155,29 +155,27 @@ pub use visual::{
     SwBgaResource, SwBgaResourceId, VideoAsset,
 };
 
-/// Chart-level judgment difficulty specification: the raw source value plus
-/// which command defined it.
+/// Chart-level judgment difficulty, carrying the source value and its unit.
 ///
-/// The mapping from the percentage to concrete judgment windows is
-/// engine-specific and stays with the caller; this type carries the source
-/// value faithfully.
+/// The mapping from the value to concrete judgment windows is engine-specific
+/// and stays with the caller; this type carries the source value faithfully.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct JudgeRankSpec {
-    /// Raw judgment width percentage (`100` is the standard width).
-    pub value: f64,
-    /// Which source command defined the value.
-    pub kind: JudgeRankKind,
+pub enum JudgeRank {
+    /// BMS `#RANK` index (0 is the strictest standard rank, 4 the loosest).
+    BmsRank(u8),
+    /// BMS `#DEFEXRANK` percentage (`100` is the standard width).
+    DefExRank(f64),
+    /// BMSON `judge_multiplier` (`1.0` is the standard width).
+    BmsonMultiplier(f64),
 }
 
-/// Source of a chart-level judgment difficulty value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JudgeRankKind {
-    /// BMS `#RANK` index; the percentage meaning differs between engines.
-    BmsRank,
-    /// BMS `#DEFEXRANK` percentage.
-    DefExRank,
-    /// BMSON `judge_rank` percentage.
-    BmsonJudgeRank,
+/// Chart-level gauge total, carrying the source value and its unit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GaugeTotal {
+    /// Concrete `#TOTAL` value (BMS).
+    Concrete(f64),
+    /// BMSON `info.total` as a percentage of the engine's default gauge.
+    PercentOfDefault(f64),
 }
 
 /// Song-level metadata, corresponding to BMSON v2's `SongInfo`.
@@ -237,18 +235,9 @@ pub struct ChartInfo {
     pub key_count: Option<u8>,
     /// Chart-level judgment difficulty. `None` means the source did not
     /// specify it.
-    pub judge_rank: Option<JudgeRankSpec>,
-    /// Maximum life gauge increase (`#TOTAL`). `None` means the source did not
-    /// specify it.
-    pub total: Option<f64>,
-    /// Source `TOTAL` as a percentage of the engine's default gauge total.
-    ///
-    /// Unlike [`total`](Self::total), this keeps the bmson `info.total`
-    /// percentage uninterpreted: the conversion into a concrete gauge total
-    /// depends on the engine's note-count formula and stays with the caller.
-    /// `None` for BMS (where `#TOTAL` is already the concrete value) and when
-    /// bmson omits the field.
-    pub total_percent: Option<f64>,
+    pub judge_rank: Option<JudgeRank>,
+    /// Maximum life gauge total. `None` means the source did not specify it.
+    pub total: Option<GaugeTotal>,
     /// Master volume percentage (`#VOLWAV`; `100` is the original volume).
     /// `None` means the source did not specify it.
     pub volwav_percent: Option<u8>,
@@ -291,15 +280,11 @@ pub struct LifeDeltas {
 
 /// Optional chart-level hints set together.
 ///
-/// Groups the source hints that the BMSON processor sets as one block.
+/// Groups the per-chart hints that the BMSON processor sets as one block.
 /// [`ChartData::with_hints`] validates the block and replaces every hint at
 /// once, so a `ChartData` never carries a non-finite hint value.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ChartHints {
-    /// Judgment window multiplier (`Some(1.0)` is standard).
-    pub judge_multiplier: Option<f64>,
-    /// Life gauge multiplier (`Some(1.0)` is standard).
-    pub life_multiplier: Option<f64>,
     /// Chart-level long-note type hint.
     pub ln_type_hint: Option<LnTypeHint>,
     /// Chart-level long-note judgment hint.
@@ -577,18 +562,6 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         self.resolution
     }
 
-    /// Return the judgment window multiplier, if the source specified one.
-    #[must_use]
-    pub const fn judge_multiplier(&self) -> Option<f64> {
-        self.hints.judge_multiplier
-    }
-
-    /// Return the life gauge multiplier, if the source specified one.
-    #[must_use]
-    pub const fn life_multiplier(&self) -> Option<f64> {
-        self.hints.life_multiplier
-    }
-
     /// Return the chart-level long-note type hint, if the source declared it.
     #[must_use]
     pub const fn ln_type_hint(&self) -> Option<LnTypeHint> {
@@ -633,10 +606,9 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
 
     /// Replace every chart-level hint, validating the block.
     ///
-    /// The hints are set once on a one-shot value. `judge_multiplier`,
-    /// `life_multiplier`, and the `life_deltas` fields must be finite; a
-    /// non-finite value returns [`ChartError::InvalidHint`] and leaves no
-    /// partially updated value behind.
+    /// The hints are set once on a one-shot value. The `life_deltas` fields
+    /// must be finite; a non-finite value returns [`ChartError::InvalidHint`]
+    /// and leaves no partially updated value behind.
     ///
     /// # Errors
     ///
@@ -779,16 +751,6 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
     ///
     /// Returns [`ChartError::InvalidHint`] when a hint value is not finite.
     fn validate_hints(hints: &ChartHints) -> Result<(), ChartError> {
-        for (field, candidate) in [
-            ("judge_multiplier", hints.judge_multiplier),
-            ("life_multiplier", hints.life_multiplier),
-        ] {
-            if let Some(value) = candidate
-                && !value.is_finite()
-            {
-                return Err(ChartError::InvalidHint { field, value });
-            }
-        }
         if let Some(deltas) = hints.life_deltas {
             for (field, value) in [
                 ("life_deltas.perfect", deltas.perfect),
@@ -993,15 +955,16 @@ impl<T: NoteExt, C: CustomEvent> Chart<T, C> {
     /// Returns [`ChartError::InvalidMetadata`] when a metadata value is not
     /// finite.
     fn validate_metadata(&self) -> Result<(), ChartError> {
+        let judge_rank = self.chart.judge_rank.and_then(|rank| match rank {
+            JudgeRank::BmsRank(_) => None,
+            JudgeRank::DefExRank(value) | JudgeRank::BmsonMultiplier(value) => Some(value),
+        });
+        let total = self.chart.total.map(|total| match total {
+            GaugeTotal::Concrete(value) | GaugeTotal::PercentOfDefault(value) => value,
+        });
         let values = [
-            (
-                "judge_rank",
-                self.chart
-                    .judge_rank
-                    .map(|specification| specification.value),
-            ),
-            ("total", self.chart.total),
-            ("total_percent", self.chart.total_percent),
+            ("judge_rank", judge_rank),
+            ("total", total),
             (
                 "video.fps",
                 self.chart.video.as_ref().and_then(|video| video.fps),

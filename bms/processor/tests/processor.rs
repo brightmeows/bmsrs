@@ -338,12 +338,9 @@ fn gameplay_headers_enter_chart_info() {
     let info = chart.chart_info();
     assert_eq!(
         info.judge_rank,
-        Some(bmsrs_chart::JudgeRankSpec {
-            value: 150.0,
-            kind: bmsrs_chart::JudgeRankKind::DefExRank,
-        })
+        Some(bmsrs_chart::JudgeRank::DefExRank(150.0))
     );
-    assert_eq!(info.total, Some(200.0));
+    assert_eq!(info.total, Some(bmsrs_chart::GaugeTotal::Concrete(200.0)));
     assert_eq!(info.volwav_percent, Some(120));
 }
 
@@ -380,10 +377,7 @@ fn rank_header_maps_to_bms_rank_kind() {
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
     assert_eq!(
         chart.chart_info().judge_rank,
-        Some(bmsrs_chart::JudgeRankSpec {
-            value: 1.0,
-            kind: bmsrs_chart::JudgeRankKind::BmsRank,
-        })
+        Some(bmsrs_chart::JudgeRank::BmsRank(1))
     );
 }
 

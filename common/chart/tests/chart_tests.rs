@@ -8,9 +8,10 @@ use std::time::Duration;
 
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, JudgementDeltas,
-    Lane, LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, NoCustomEvent, Note, NoteAudio,
-    NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack, TimingTrackError,
+    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, GaugeTotal,
+    JudgeRank, JudgementDeltas, Lane, LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint,
+    NoCustomEvent, Note, NoteAudio, NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack,
+    TimingTrackError,
 };
 
 const fn nz(n: u8) -> NonZeroU8 {
@@ -31,14 +32,7 @@ fn chart_construction_is_empty_by_default() {
     // Chart does not implement Default (the embedded ChartData has no valid
     // default); this verifies an explicitly constructed empty chart with empty
     // metadata and no events.
-    let data: ChartData = ChartData::new(120.0, 240, vec![], vec![])
-        .unwrap()
-        .with_hints(ChartHints {
-            judge_multiplier: Some(1.0),
-            life_multiplier: Some(1.0),
-            ..ChartHints::default()
-        })
-        .unwrap();
+    let data: ChartData = ChartData::new(120.0, 240, vec![], vec![]).unwrap();
     let chart = Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap();
     assert_eq!(chart.song().title, "");
     assert_eq!(chart.chart_info().subtitle, "");
@@ -63,12 +57,6 @@ fn chart_construction() {
         )],
         vec![],
     )
-    .unwrap()
-    .with_hints(ChartHints {
-        judge_multiplier: Some(1.0),
-        life_multiplier: Some(1.0),
-        ..ChartHints::default()
-    })
     .unwrap();
     let chart = Chart::new(
         SongInfo {
@@ -758,12 +746,6 @@ fn make_simple_chart_data() -> ChartData<(), NoCustomEvent> {
         vec![],
     )
     .unwrap()
-    .with_hints(ChartHints {
-        judge_multiplier: Some(1.0),
-        life_multiplier: Some(1.0),
-        ..ChartHints::default()
-    })
-    .unwrap()
 }
 
 #[test]
@@ -789,12 +771,6 @@ fn try_filter_map_events_drops_custom_events() {
         ],
         vec![],
     )
-    .unwrap()
-    .with_hints(ChartHints {
-        judge_multiplier: Some(1.0),
-        life_multiplier: Some(1.0),
-        ..ChartHints::default()
-    })
     .unwrap();
 
     let mapped: ChartData<(), NoCustomEvent> = data
@@ -982,8 +958,6 @@ fn start_margin_keeps_chart_when_first_note_is_late_enough() {
 #[test]
 fn chart_data_with_hints_applies_every_field() {
     let hints = ChartHints {
-        judge_multiplier: Some(0.5),
-        life_multiplier: Some(1.5),
         ln_type_hint: Some(LnTypeHint::Cn),
         ln_judge_hint: LnJudgeHint::Ticks,
         ln_life_hint: LnLifeHint::Ticks,
@@ -1005,32 +979,11 @@ fn chart_data_with_hints_applies_every_field() {
         .with_hints(hints)
         .unwrap();
 
-    assert_eq!(data.judge_multiplier(), Some(0.5));
-    assert_eq!(data.life_multiplier(), Some(1.5));
     assert_eq!(data.ln_type_hint(), Some(LnTypeHint::Cn));
     assert_eq!(data.ln_judge_hint(), LnJudgeHint::Ticks);
     assert_eq!(data.ln_life_hint(), LnLifeHint::Ticks);
     assert_eq!(data.judge_deltas(), hints.judge_deltas);
     assert_eq!(data.life_deltas(), hints.life_deltas);
-}
-
-#[test]
-fn chart_data_with_hints_rejects_non_finite_values() {
-    let data: ChartData =
-        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
-    let error = data
-        .with_hints(ChartHints {
-            judge_multiplier: Some(f64::NAN),
-            ..ChartHints::default()
-        })
-        .expect_err("NaN judge multiplier is rejected");
-    assert!(matches!(
-        error,
-        ChartError::InvalidHint {
-            field: "judge_multiplier",
-            ..
-        }
-    ));
 }
 
 #[test]
@@ -1062,7 +1015,7 @@ fn chart_new_rejects_non_finite_metadata() {
     let error = Chart::new(
         SongInfo::default(),
         ChartInfo {
-            total: Some(f64::INFINITY),
+            total: Some(GaugeTotal::Concrete(f64::INFINITY)),
             ..ChartInfo::default()
         },
         data,
@@ -1072,6 +1025,45 @@ fn chart_new_rejects_non_finite_metadata() {
         error,
         ChartError::InvalidMetadata { field: "total", .. }
     ));
+}
+
+#[test]
+fn chart_new_rejects_non_finite_judge_rank() {
+    let data: ChartData =
+        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
+    let error = Chart::new(
+        SongInfo::default(),
+        ChartInfo {
+            judge_rank: Some(JudgeRank::DefExRank(f64::INFINITY)),
+            ..ChartInfo::default()
+        },
+        data,
+    )
+    .expect_err("infinite judge rank is rejected");
+    assert!(matches!(
+        error,
+        ChartError::InvalidMetadata {
+            field: "judge_rank",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn chart_new_accepts_integer_rank_and_concrete_total() {
+    let data: ChartData =
+        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
+    let chart = Chart::new(
+        SongInfo::default(),
+        ChartInfo {
+            judge_rank: Some(JudgeRank::BmsRank(2)),
+            total: Some(GaugeTotal::Concrete(200.0)),
+            ..ChartInfo::default()
+        },
+        data,
+    )
+    .expect("integer rank and finite total are valid");
+    assert_eq!(chart.chart_info().judge_rank, Some(JudgeRank::BmsRank(2)));
 }
 
 #[test]

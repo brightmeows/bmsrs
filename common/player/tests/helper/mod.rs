@@ -1,16 +1,13 @@
 use bmsrs_chart::{
-    Chart, ChartData, ChartHints, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind,
-    NoteRole, NoteSide, SongInfo,
+    Chart, ChartData, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind, NoteRole,
+    NoteSide, SongInfo,
 };
 
 /// Default-parameter event type for tests.
 type Evt = Event<()>;
 
 pub fn make_chart(events: Vec<Evt>) -> Chart {
-    let data = ChartData::new(120.0, 240, events, vec![])
-        .unwrap()
-        .with_hints(ChartHints { judge_multiplier: Some(1.0), life_multiplier: Some(1.0), ..ChartHints::default() })
-        .unwrap();
+    let data = ChartData::new(120.0, 240, events, vec![]).unwrap();
     Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap()
 }
 
