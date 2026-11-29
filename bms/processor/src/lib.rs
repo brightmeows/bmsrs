@@ -691,12 +691,8 @@ impl BmsConverter<'_> {
         let mut bga_resources: Vec<BgaResourceContent> = bmp_map
             .values()
             .map(|e| {
-                let path = sanitize_asset_path(std::path::Path::new(&e.path)).map_err(|error| {
-                    ProcessError::ChartData(ChartError::UnsafePath {
-                        path: error.path,
-                        reason: error.reason,
-                    })
-                })?;
+                let path = sanitize_asset_path(std::path::Path::new(&e.path))
+                    .map_err(|error| ProcessError::ChartData(ChartError::from(error)))?;
                 Ok(BgaResourceContent::File { path, crop: e.crop })
             })
             .collect::<Result<_, ProcessError>>()?;
@@ -779,12 +775,7 @@ impl BmsConverter<'_> {
         path.map(|raw| {
             sanitize_asset_path(std::path::Path::new(raw))
                 .map(|safe| safe.to_string_lossy().into_owned())
-                .map_err(|error| {
-                    ProcessError::ChartData(ChartError::UnsafePath {
-                        path: error.path,
-                        reason: error.reason,
-                    })
-                })
+                .map_err(|error| ProcessError::ChartData(ChartError::from(error)))
         })
         .transpose()
     }

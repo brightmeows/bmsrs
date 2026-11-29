@@ -73,12 +73,8 @@ impl BmsConverter<'_> {
                         || PathBuf::from(path),
                         |prefix| Path::new(prefix).join(path),
                     );
-                    let safe_path = sanitize_asset_path(&resolved_path).map_err(|error| {
-                        ProcessError::ChartData(ChartError::UnsafePath {
-                            path: error.path,
-                            reason: error.reason,
-                        })
-                    })?;
+                    let safe_path = sanitize_asset_path(&resolved_path)
+                        .map_err(|error| ProcessError::ChartData(ChartError::from(error)))?;
                     audio_assets.push(AudioAsset {
                         path: Arc::from(safe_path),
                         start: Duration::ZERO,

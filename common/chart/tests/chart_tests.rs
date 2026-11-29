@@ -1091,10 +1091,7 @@ fn chart_new_rejects_parent_traversal_path() {
         .expect_err("parent traversal is rejected");
     assert!(matches!(
         error,
-        ChartError::UnsafePath {
-            reason: "parent directory traversal",
-            ..
-        }
+        ChartError::UnsafePath(path_error) if path_error.reason == "parent directory traversal"
     ));
 }
 

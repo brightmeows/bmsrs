@@ -101,14 +101,6 @@ pub enum ProcessError {
     /// (the index bound of [`Lane::Key`]).
     #[error("generic-nkeys key count must be in 1..=255, got {0}")]
     InvalidKeyCount(u64),
-    /// The chart references an unsafe resource path.
-    #[error("unsafe resource path \"{path}\": {reason}")]
-    UnsafePath {
-        /// Original path.
-        path: String,
-        /// Rejection reason.
-        reason: &'static str,
-    },
 }
 
 /// bmson processing result.
@@ -683,10 +675,7 @@ impl BmsonConverter<'_> {
 /// NUL bytes, and empty paths; normalizes backslashes to forward slashes so
 /// Windows-style paths also resolve on Unix.
 fn normalize_path(path: &Path) -> Result<PathBuf, ProcessError> {
-    sanitize_asset_path(path).map_err(|error| ProcessError::UnsafePath {
-        path: error.path,
-        reason: error.reason,
-    })
+    sanitize_asset_path(path).map_err(|error| ProcessError::ChartData(ChartError::from(error)))
 }
 
 /// Normalize an optional path and convert it to `String`.

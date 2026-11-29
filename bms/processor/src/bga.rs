@@ -314,12 +314,8 @@ impl BmsConverter<'_> {
             };
             (movie.clone(), false)
         };
-        let safe_path = sanitize_asset_path(std::path::Path::new(&path)).map_err(|error| {
-            ProcessError::ChartData(ChartError::UnsafePath {
-                path: error.path,
-                reason: error.reason,
-            })
-        })?;
+        let safe_path = sanitize_asset_path(std::path::Path::new(&path))
+            .map_err(|error| ProcessError::ChartData(ChartError::from(error)))?;
         Ok(Some(VideoAsset {
             path: safe_path,
             loop_playback,

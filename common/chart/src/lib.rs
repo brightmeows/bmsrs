@@ -371,12 +371,7 @@ pub enum ChartError {
         value: f64,
     },
     /// A resource path is not a safe relative path.
-    UnsafePath {
-        /// Original path.
-        path: String,
-        /// Rejection reason.
-        reason: &'static str,
-    },
+    UnsafePath(AssetPathError),
 }
 
 impl fmt::Display for ChartError {
@@ -413,9 +408,7 @@ impl fmt::Display for ChartError {
             Self::InvalidMetadata { field, value } => {
                 write!(f, "chart metadata {field} must be finite, got {value}")
             }
-            Self::UnsafePath { path, reason } => {
-                write!(f, "unsafe resource path \"{path}\": {reason}")
-            }
+            Self::UnsafePath(error) => error.fmt(f),
         }
     }
 }
@@ -425,6 +418,12 @@ impl std::error::Error for ChartError {}
 impl From<TimingTrackError> for ChartError {
     fn from(error: TimingTrackError) -> Self {
         Self::Timing(error)
+    }
+}
+
+impl From<AssetPathError> for ChartError {
+    fn from(error: AssetPathError) -> Self {
+        Self::UnsafePath(error)
     }
 }
 
@@ -1028,10 +1027,7 @@ impl<T: NoteExt, C: CustomEvent> Chart<T, C> {
         let check = |path: &Path| {
             sanitize_asset_path(path)
                 .map(|_normalized| ())
-                .map_err(|error| ChartError::UnsafePath {
-                    path: error.path,
-                    reason: error.reason,
-                })
+                .map_err(ChartError::from)
         };
 
         for asset in &self.data.audio_assets {
