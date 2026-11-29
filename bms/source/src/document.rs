@@ -7,10 +7,9 @@ use std::fmt;
 
 /// A lossless BMS document.
 ///
-/// The document owns the raw bytes and the encoding. Lines are sliced directly
-/// during [`render`](Self::render), without decoding or re-encoding, so
-/// comments, blank lines, indentation, unknown commands, and original casing
-/// are all preserved.
+/// The document owns the raw bytes and the encoding. [`render`](Self::render)
+/// returns those bytes without decoding or re-encoding, so comments, blank
+/// lines, indentation, unknown commands, and original casing are all preserved.
 pub struct Document {
     /// Raw bytes.
     bytes: Vec<u8>,
