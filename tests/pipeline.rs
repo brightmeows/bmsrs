@@ -5,6 +5,7 @@
 //! verify the collected results and the strict `into_result` conversion.
 
 use bmsrs::bms::{Input, SourceFormat, SyntaxOptions};
+use bmsrs::pipeline::DiagnosticCode;
 
 #[test]
 fn parse_with_collect_all_keeps_tokens_after_error() {
@@ -27,14 +28,12 @@ fn parse_with_collect_all_reports_tokenize_warnings() {
         &mut |_| 1,
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    assert!(matches!(
-        outcome.diagnostics.as_slice(),
-        [bmsrs::bms::Diagnostic {
-            kind: bmsrs::bms::DiagnosticKind::Tokenize(_),
-            range,
-            ..
-        }] if !range.is_empty()
-    ));
+    let diagnostic = outcome
+        .diagnostics
+        .first()
+        .expect("one tokenize diagnostic");
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Tokenize));
+    assert!(diagnostic.span.is_some_and(|span| !span.is_empty()));
 }
 
 #[test]
@@ -84,17 +83,13 @@ fn diagnostic_converts_tokenize_warning() {
     )
     .unwrap_or_else(|error| panic!("{error}"));
 
-    let warning = outcome
+    let diagnostic = outcome
         .diagnostics
         .into_iter()
         .next()
         .unwrap_or_else(|| panic!("expected a tokenize warning"));
-    let diagnostic: bmsrs::pipeline::Diagnostic = warning.into();
 
-    assert_eq!(
-        diagnostic.code,
-        Some(bmsrs::pipeline::DiagnosticCode::Tokenize)
-    );
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Tokenize));
     assert!(diagnostic.span.is_some());
 }
 
@@ -107,17 +102,12 @@ fn parse_with_recovered_error_fails_into_result() {
         &mut |_| 1,
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    let diagnostics = outcome
+    let error = outcome
         .into_result()
         .expect_err("a tokenize error is recovered as an error diagnostic");
-    assert!(matches!(
-        diagnostics.as_slice(),
-        [bmsrs::bms::Diagnostic {
-            kind: bmsrs::bms::DiagnosticKind::Tokenize(_),
-            range,
-            ..
-        }] if !range.is_empty()
-    ));
+    let diagnostic = error.diagnostics.first().expect("one tokenize diagnostic");
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Tokenize));
+    assert!(diagnostic.span.is_some_and(|span| !span.is_empty()));
 }
 
 #[test]
@@ -129,13 +119,13 @@ fn parse_with_collect_all_reports_unselected_branch_error() {
         &mut |_| 1,
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    assert!(matches!(
-        outcome.diagnostics.as_slice(),
-        [bmsrs::bms::Diagnostic {
-            kind: bmsrs::bms::DiagnosticKind::Tokenize(_),
-            ..
-        }]
-    ));
+    assert_eq!(
+        outcome
+            .diagnostics
+            .first()
+            .and_then(|diagnostic| diagnostic.code),
+        Some(DiagnosticCode::Tokenize)
+    );
 }
 
 #[test]

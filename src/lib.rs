@@ -27,16 +27,25 @@
 mod input;
 
 /// Parsing and processing for the BMS format.
+///
+/// The `parse*` and `process*` entry points return the flat
+/// [`pipeline::Diagnostic`]; typed parser diagnostics and process warnings
+/// stay in [`raw::bms::parser`] and [`raw::bms::processor`] for editor
+/// integrations.
 pub mod bms {
     // Layer crates live under `raw`; the curated path keeps only the entry
     // points and facade-owned types.
-    use crate::raw::bms::{model, parser, processor, source, syntax, values, writer};
+    use crate::raw::bms::{model, parser, processor, source, syntax, writer};
+    use parser::{Diagnostic as ParseDiagnostic, DiagnosticKind as ParseDiagnosticKind};
 
-    pub use bmsrs_pipeline::Outcome;
+    pub use bmsrs_pipeline::{Diagnostic, DiagnosticCode, Outcome, Severity, SourceSpan};
     pub use model::Bms;
-    pub use parser::{Diagnostic, DiagnosticKind};
+    pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
-    pub use processor::{AssetLookup, ProcessError, ProcessWarning, Processed};
+    pub use processor::{
+        AssetLookup, BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind,
+        ProcessError, Processed,
+    };
 
     /// Every BMS mode family: the [`Layout`] trait
     /// and its standard implementations.
@@ -45,10 +54,8 @@ pub mod bms {
     }
     pub use crate::input::Input;
     pub use bmsrs_pipeline::SourceFormat;
-    pub use source::TextDecodeError;
-    pub use syntax::TextRange;
+    pub use source::{SourceEncoding, TextDecodeError};
     pub use syntax::{BranchMismatch, BranchSelection, SyntaxOptions};
-    pub use values::BmsTokenizeError;
 
     pub use syntax::{
         ControlFlowCompat, ControlFlowRng, FirstBranch, JavaRandom, LR2_SEED_MAX, Lr2Mt19937,
@@ -93,12 +100,12 @@ pub mod bms {
     /// Returns [`ParseError`] when reading, decoding, or parsing fails.
     pub fn parse<'a>(
         input: impl Into<Input<'a>>,
-    ) -> Result<bmsrs_pipeline::Outcome<model::Bms, Diagnostic>, ParseError> {
+    ) -> Result<Outcome<model::Bms, Diagnostic>, ParseError> {
         let source = input.into();
         let parse_options = with_input_format(source.format(), &syntax::SyntaxOptions::default())?;
         let document = source.into_document()?;
         from_document(&document, &parse_options, &mut syntax::FirstBranch)
-            .map(|(bms, diagnostics)| bmsrs_pipeline::Outcome::new(bms, diagnostics))
+            .map(|(bms, diagnostics)| Outcome::new(bms, flat_diagnostics(diagnostics)))
     }
 
     /// Parse BMS input with explicit options and a control-flow generator.
@@ -122,12 +129,12 @@ pub mod bms {
         input: impl Into<Input<'a>>,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<bmsrs_pipeline::Outcome<model::Bms, Diagnostic>, ParseError> {
+    ) -> Result<Outcome<model::Bms, Diagnostic>, ParseError> {
         let source = input.into();
         let parse_options = with_input_format(source.format(), options)?;
         let document = source.into_document()?;
         from_document(&document, &parse_options, rng)
-            .map(|(bms, diagnostics)| bmsrs_pipeline::Outcome::new(bms, diagnostics))
+            .map(|(bms, diagnostics)| Outcome::new(bms, flat_diagnostics(diagnostics)))
     }
 
     /// Parse BMS input, returning the recorded branch decisions alongside.
@@ -145,19 +152,13 @@ pub mod bms {
         input: impl Into<Input<'a>>,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<
-        (
-            bmsrs_pipeline::Outcome<model::Bms, Diagnostic>,
-            syntax::BranchSelection,
-        ),
-        ParseError,
-    > {
+    ) -> Result<(Outcome<model::Bms, Diagnostic>, syntax::BranchSelection), ParseError> {
         let source = input.into();
         let parse_options = with_input_format(source.format(), options)?;
         let document = source.into_document()?;
         let (bms, diagnostics, selection) =
             parse_document_selected(&document, &parse_options, rng)?;
-        Ok((bmsrs_pipeline::Outcome::new(bms, diagnostics), selection))
+        Ok((Outcome::new(bms, flat_diagnostics(diagnostics)), selection))
     }
 
     /// Parse BMS input by replaying a recorded [`BranchSelection`], under the
@@ -182,7 +183,7 @@ pub mod bms {
         input: impl Into<Input<'a>>,
         selection: &syntax::BranchSelection,
         options: &syntax::SyntaxOptions,
-    ) -> Result<bmsrs_pipeline::Outcome<model::Bms, Diagnostic>, ParseError> {
+    ) -> Result<Outcome<model::Bms, Diagnostic>, ParseError> {
         let source = input.into();
         let parse_options = with_input_format(source.format(), options)?;
         let document = source.into_document()?;
@@ -194,7 +195,7 @@ pub mod bms {
             .map_err(ParseError::from)?;
         diagnostics.extend(parsed.warnings);
         diagnostics.sort_by_key(|diagnostic| (diagnostic.line, diagnostic.range.start()));
-        Ok(bmsrs_pipeline::Outcome::new(parsed.bms, diagnostics))
+        Ok(Outcome::new(parsed.bms, flat_diagnostics(diagnostics)))
     }
 
     /// Convert `Bms` to a format-agnostic chart with the default layout.
@@ -204,11 +205,9 @@ pub mod bms {
     /// Returns [`processor::ProcessError`] when conversion fails.
     pub fn process(
         bms: &model::Bms,
-    ) -> Result<
-        bmsrs_pipeline::Outcome<processor::Processed, processor::ProcessWarning>,
-        processor::ProcessError,
-    > {
+    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_default(bms)
+            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
     /// Convert `Bms` to a chart with an explicit layout family.
@@ -219,11 +218,9 @@ pub mod bms {
     pub fn process_with(
         bms: &model::Bms,
         layout: impl processor::layout::Layout,
-    ) -> Result<
-        bmsrs_pipeline::Outcome<processor::Processed, processor::ProcessWarning>,
-        processor::ProcessError,
-    > {
+    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_with(bms, layout)
+            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
     /// Convert `Bms` to a chart with an explicit layout and asset policy.
@@ -235,11 +232,9 @@ pub mod bms {
         bms: &model::Bms,
         layout: impl processor::layout::Layout,
         assets: processor::AssetLookup<'_>,
-    ) -> Result<
-        bmsrs_pipeline::Outcome<processor::Processed, processor::ProcessWarning>,
-        processor::ProcessError,
-    > {
+    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_with_assets(bms, layout, assets)
+            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
     /// Write the full `Bms` model as canonical BMS text.
@@ -253,7 +248,7 @@ pub mod bms {
         document: &source::Document,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<(model::Bms, Vec<Diagnostic>), ParseError> {
+    ) -> Result<(model::Bms, Vec<ParseDiagnostic>), ParseError> {
         let (bms, diagnostics, _selection) = parse_document_selected(document, options, rng)?;
         Ok((bms, diagnostics))
     }
@@ -263,7 +258,7 @@ pub mod bms {
         document: &source::Document,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<(model::Bms, Vec<Diagnostic>, syntax::BranchSelection), ParseError> {
+    ) -> Result<(model::Bms, Vec<ParseDiagnostic>, syntax::BranchSelection), ParseError> {
         let text = document.try_to_text().map_err(ParseError::Decode)?;
         let parse = syntax::SourceFile::parse_with(&text, options);
         let file = parse.source_file();
@@ -279,17 +274,17 @@ pub mod bms {
     fn syntax_diagnostics(
         parse: &syntax::SyntaxParse,
         file: &syntax::SourceFile,
-    ) -> Vec<Diagnostic> {
+    ) -> Vec<ParseDiagnostic> {
         parse
             .errors()
             .iter()
-            .map(|error| Diagnostic {
+            .map(|error| ParseDiagnostic {
                 line: file
                     .line_number_at(error.range().start())
                     .unwrap_or(std::num::NonZeroUsize::MIN),
                 range: error.range(),
                 severity: error.severity(),
-                kind: DiagnosticKind::Cst {
+                kind: ParseDiagnosticKind::Cst {
                     message: error.message().to_owned(),
                     code: error.code(),
                 },
@@ -298,18 +293,23 @@ pub mod bms {
     }
 
     /// Map single-line token errors to facade diagnostics.
-    fn token_diagnostics(tokens: &[parser::LineToken]) -> Vec<Diagnostic> {
+    fn token_diagnostics(tokens: &[parser::LineToken]) -> Vec<ParseDiagnostic> {
         tokens
             .iter()
             .filter_map(|line| {
-                line.token.as_ref().err().map(|error| Diagnostic {
+                line.token.as_ref().err().map(|error| ParseDiagnostic {
                     line: line.line,
                     range: line.range,
                     severity: bmsrs_pipeline::Severity::Error,
-                    kind: DiagnosticKind::Tokenize(error.clone()),
+                    kind: ParseDiagnosticKind::Tokenize(error.clone()),
                 })
             })
             .collect()
+    }
+
+    /// Convert typed parser diagnostics to the facade's flat diagnostic.
+    fn flat_diagnostics(diagnostics: Vec<ParseDiagnostic>) -> Vec<Diagnostic> {
+        diagnostics.into_iter().map(Diagnostic::from).collect()
     }
 
     /// Apply the input's source format on top of the caller's options.
@@ -345,6 +345,9 @@ pub mod bms {
 /// let bmson = bmsrs::bmson::parse_str(json).expect("valid BMSON");
 /// assert_eq!(bmson.song_info.title, "T");
 /// ```
+///
+/// `process` returns the flat [`pipeline::Diagnostic`]; typed process warnings
+/// stay in [`raw::bmson::processor`].
 #[cfg(feature = "bmson")]
 pub mod bmson {
     // Bmson layer types resolve through `raw`; the curated path keeps only the
@@ -352,10 +355,13 @@ pub mod bmson {
     use crate::raw::bmson::{model, processor};
 
     pub use crate::input::Input;
-    pub use bmsrs_pipeline::{Outcome, SourceFormat};
-    pub use model::Bmson;
+    pub use bmsrs_bms_source::TextDecodeError;
+    pub use bmsrs_pipeline::{
+        Diagnostic, DiagnosticCode, Outcome, Severity, SourceFormat, SourceSpan,
+    };
+    pub use model::{Bmson, BmsonError, DetectedVersion, UpgradeError};
     pub use processor::layout::{Beat, GenericLayout, Layout};
-    pub use processor::{ProcessError, ProcessWarning, Processed};
+    pub use processor::{BmsonKaleid, BmsonNoteExt, ProcessError, Processed};
 
     /// Every BMSON mode family: the [`Layout`] trait and its standard
     /// implementations, including
@@ -452,11 +458,9 @@ pub mod bmson {
     /// Returns [`processor::ProcessError`] when conversion fails.
     pub fn process(
         bmson: &model::Bmson,
-    ) -> Result<
-        bmsrs_pipeline::Outcome<processor::Processed, processor::ProcessWarning>,
-        processor::ProcessError,
-    > {
+    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_default(bmson)
+            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
     /// Convert `Bmson` with an explicit layout family.
@@ -467,11 +471,9 @@ pub mod bmson {
     pub fn process_with(
         bmson: &model::Bmson,
         layout: impl processor::layout::Layout,
-    ) -> Result<
-        bmsrs_pipeline::Outcome<processor::Processed, processor::ProcessWarning>,
-        processor::ProcessError,
-    > {
+    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_with(bmson, layout)
+            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
     /// BMSON parse error.
@@ -509,33 +511,16 @@ pub mod pipeline {
     pub use bmsrs_pipeline::*;
 }
 
-/// Common diagnostic vocabulary for reporting across pipeline stages.
-///
-/// Typed diagnostics stay with their layers (`bms::Diagnostic`,
-/// `bms::ProcessWarning`, `bmson::ProcessWarning`, and the analysis
-/// diagnostic). Convert them to [`Diagnostic`](crate::diagnostics::Diagnostic)
-/// when collecting one report:
-///
-/// ```
-/// use bmsrs::bms::{Input, parse};
-/// use bmsrs::diagnostics::Diagnostic;
-/// use bmsrs::pipeline::SourceFormat;
-///
-/// let source = "#TITLE A\n#BPM abc\n";
-/// let parsed = parse(Input::text(source, SourceFormat::Bms)).expect("valid BMS");
-/// let report: Vec<Diagnostic> = parsed.diagnostics.iter().map(Diagnostic::from).collect();
-/// assert_eq!(report.len(), 1);
-/// ```
-pub mod diagnostics {
-    pub use bmsrs_pipeline::{Diagnostic, DiagnosticCode, HasSeverity, Severity, SourceSpan};
-}
-
 /// Pure simulation and playback layer.
 pub mod player {
     pub use bmsrs_player::*;
 }
 
 /// Low-level crates for advanced and editor integrations.
+///
+/// Typed diagnostics, `TextRange`, and process warning payloads live here;
+/// the curated [`bms`] and [`bmson`] modules return the flat
+/// [`pipeline::Diagnostic`].
 ///
 /// The modules mirror the workspace directory tree: `raw::bms::*` maps to
 /// `bms/` and `raw::bmson::*` to `bmson/`.
@@ -606,26 +591,25 @@ pub mod raw {
 /// (`bmsrs::bms::parse`, `bmsrs::bmson::parse_str`), so a glob import never
 /// puts a bare `parse` or `write` in scope. `tests/facade_api.rs` names every
 /// item, so dropping one fails to compile. When two modules export the same
-/// name, the prelude keeps the `bms` one: `Diagnostic` is the parser wrapper
-/// returned by [`bms::parse`], and the shared [`pipeline::Diagnostic`] stays
-/// behind `pipeline::`; the bmson `Processed`, `ProcessWarning`, `ParseError`,
-/// and `Layout` stay behind [`bmson`].
+/// name, the prelude keeps the `bms` one: the bmson `Processed`, `ParseError`,
+/// and `Layout` stay behind [`bmson`]. [`Diagnostic`](crate::pipeline::Diagnostic)
+/// is shared by both formats and resolves through [`pipeline`].
 pub mod prelude {
     pub use crate::bms::layout::Bme;
     pub use crate::bms::{
-        AssetLookup, Bms, BmsTokenizeError, BranchMismatch, BranchSelection, ControlFlowCompat,
-        ControlFlowRng, Diagnostic, DiagnosticKind, FirstBranch, Input, JavaRandom, Layout,
-        Lr2Mt19937, Outcome, ParseError, ProcessError, ProcessWarning, Processed, SourceFormat,
-        SyntaxOptions, TextDecodeError, TextRange,
+        AssetLookup, Bms, BmsAudio, BmsCustomEvent, BmsGameplay, BmsKaleid, BmsNoteExt,
+        BranchMismatch, BranchSelection, ControlFlowCompat, ControlFlowRng, FirstBranch, Input,
+        JavaRandom, KaleidObject, KaleidObjectKind, Layout, Lr2Mt19937, Outcome, ParseError,
+        ProcessError, Processed, SourceEncoding, SourceFormat, SyntaxOptions, TextDecodeError,
     };
     #[cfg(feature = "bmson")]
     pub use crate::bmson::layout::Beat;
     #[cfg(feature = "bmson")]
-    pub use crate::bmson::{Bmson, GenericLayout};
+    pub use crate::bmson::{Bmson, BmsonKaleid, BmsonNoteExt, GenericLayout};
     pub use crate::chart::{
-        Chart, ChartData, ChartDataOverlays, Event, EventKind, Lane, Note, NoteKind, NoteRole,
-        TimingTrack,
+        Chart, ChartData, ChartError, ChartHints, Event, EventKind, JudgementDeltas, Lane,
+        LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteKind, NoteRole, TimingTrack,
     };
-    pub use crate::pipeline::{DiagnosticCode, Severity, SourceSpan};
+    pub use crate::pipeline::{Diagnostic, DiagnosticCode, OutcomeError, Severity, SourceSpan};
     pub use crate::player::Player;
 }

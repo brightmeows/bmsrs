@@ -1,17 +1,16 @@
 //! Visual-resource conversion steps: BMP/BGA, SWBGA, and background video.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 use std::time::Duration;
 
 use bmsrs_bms_model::{BgaEvent, BmsBgaLayer, Position};
 use bmsrs_bms_values::{BmpIndex, BmsChannel as RawChannel, BmsIndex};
 use bmsrs_chart::{
-    BgaFrame, BgaResourceContent, BgaResourceId, CropRect, Event, EventKind, SwBgaResource,
-    SwBgaResourceId, VideoAsset,
+    BgaFrame, BgaResourceContent, BgaResourceId, ChartError, CropRect, Event, EventKind,
+    SwBgaResource, SwBgaResourceId, VideoAsset, sanitize_asset_path,
 };
 
-use super::{BmsConverter, ProcessWarning, ProcessWarningKind};
+use super::{BmsConverter, ProcessError, ProcessWarning, ProcessWarningKind};
 
 impl BmsConverter<'_> {
     /// Build BGA events from BGA events and BMP file definitions.
@@ -298,24 +297,38 @@ impl BmsConverter<'_> {
     /// `#VIDEODLY` are attached as optional parameters; `#VIDEOCOLORS` and
     /// `#VIDEODLY` are semantically integers and are converted from `f64` to
     /// `u32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProcessError::ChartData`] when the video path is not a safe
+    /// relative path.
     #[expect(clippy::cast_possible_truncation, reason = "video params fit in u32")]
     #[expect(clippy::cast_sign_loss, reason = "clamped to non-negative before cast")]
-    pub fn build_video_asset(&self) -> Option<VideoAsset> {
+    pub fn build_video_asset(&self) -> Result<Option<VideoAsset>, ProcessError> {
         let visual = &self.bms.visual;
         let (path, loop_playback) = if let Some(p) = &visual.video_file {
             (p.clone(), true)
         } else {
-            (visual.movie.clone()?, false)
+            let Some(movie) = &visual.movie else {
+                return Ok(None);
+            };
+            (movie.clone(), false)
         };
-        Some(VideoAsset {
-            path: PathBuf::from(path),
+        let safe_path = sanitize_asset_path(std::path::Path::new(&path)).map_err(|error| {
+            ProcessError::ChartData(ChartError::UnsafePath {
+                path: error.path,
+                reason: error.reason,
+            })
+        })?;
+        Ok(Some(VideoAsset {
+            path: safe_path,
             loop_playback,
             fps: visual.video_fps,
             colors: visual
                 .video_colors
                 .map(|colors| colors.max(0.0).round() as u32),
             delay_frames: visual.video_dly.map(|delay| delay.max(0.0).round() as u32),
-        })
+        }))
     }
 }
 

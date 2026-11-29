@@ -84,7 +84,7 @@ pub enum BgaResourceContent {
     /// and place according to [`CropRect`] (from BMS `#BGA` / `#@BGA`). BMSON
     /// has no crop concept, so its processor always produces [`None`].
     File {
-        /// File path relative to the directory containing the chart file.
+        /// Safe file path relative to the directory containing the chart file.
         path: PathBuf,
         /// Source crop rectangle and target offset. [`None`] means the whole
         /// image.
@@ -177,7 +177,8 @@ pub struct SwBgaResource {
 /// `colors` and `delay_frames` use `u32` to avoid floating-point issues.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VideoAsset {
-    /// Video file path (relative to the directory containing the chart file).
+    /// Safe video file path relative to the directory containing the chart
+    /// file.
     pub path: PathBuf,
     /// Whether to loop (`#VIDEOFILE` is true, `#MOVIE` is false).
     pub loop_playback: bool,

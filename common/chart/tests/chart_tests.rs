@@ -3,13 +3,14 @@
 //! Covers core types such as the Chart model, `TimingTrack`, Event, and
 //! `NoteKind`.
 use std::num::NonZeroU8;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartDataOverlays, ChartError, ChartInfo, Damage, Event, EventKind,
-    JudgementDeltas, Lane, LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, NoCustomEvent, Note,
-    NoteAudio, NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack, TimingTrackError,
+    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, JudgementDeltas,
+    Lane, LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, NoCustomEvent, Note, NoteAudio,
+    NoteKind, NoteRole, NoteSide, SongInfo, StopEvent, TimingTrack, TimingTrackError,
 };
 
 const fn nz(n: u8) -> NonZeroU8 {
@@ -32,8 +33,12 @@ fn chart_construction_is_empty_by_default() {
     // metadata and no events.
     let data: ChartData = ChartData::new(120.0, 240, vec![], vec![])
         .unwrap()
-        .with_judge_multiplier(Some(1.0))
-        .with_life_multiplier(Some(1.0));
+        .with_hints(ChartHints {
+            judge_multiplier: Some(1.0),
+            life_multiplier: Some(1.0),
+            ..ChartHints::default()
+        })
+        .unwrap();
     let chart = Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap();
     assert_eq!(chart.song().title, "");
     assert_eq!(chart.chart_info().subtitle, "");
@@ -59,8 +64,12 @@ fn chart_construction() {
         vec![],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
     let chart = Chart::new(
         SongInfo {
             title: "Test".into(),
@@ -749,8 +758,12 @@ fn make_simple_chart_data() -> ChartData<(), NoCustomEvent> {
         vec![],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0))
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap()
 }
 
 #[test]
@@ -777,8 +790,12 @@ fn try_filter_map_events_drops_custom_events() {
         vec![],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
 
     let mapped: ChartData<(), NoCustomEvent> = data
         .try_filter_map_events(|e| {
@@ -963,8 +980,8 @@ fn start_margin_keeps_chart_when_first_note_is_late_enough() {
 }
 
 #[test]
-fn chart_data_with_overlays_applies_every_field() {
-    let overlays = ChartDataOverlays {
+fn chart_data_with_hints_applies_every_field() {
+    let hints = ChartHints {
         judge_multiplier: Some(0.5),
         life_multiplier: Some(1.5),
         ln_type_hint: Some(LnTypeHint::Cn),
@@ -985,13 +1002,130 @@ fn chart_data_with_overlays_applies_every_field() {
     };
     let data: ChartData = ChartData::new(120.0, 240, vec![], vec![])
         .expect("valid empty chart data")
-        .with_overlays(overlays);
+        .with_hints(hints)
+        .unwrap();
 
     assert_eq!(data.judge_multiplier(), Some(0.5));
     assert_eq!(data.life_multiplier(), Some(1.5));
     assert_eq!(data.ln_type_hint(), Some(LnTypeHint::Cn));
     assert_eq!(data.ln_judge_hint(), LnJudgeHint::Ticks);
     assert_eq!(data.ln_life_hint(), LnLifeHint::Ticks);
-    assert_eq!(data.judge_deltas(), overlays.judge_deltas);
-    assert_eq!(data.life_deltas(), overlays.life_deltas);
+    assert_eq!(data.judge_deltas(), hints.judge_deltas);
+    assert_eq!(data.life_deltas(), hints.life_deltas);
+}
+
+#[test]
+fn chart_data_with_hints_rejects_non_finite_values() {
+    let data: ChartData =
+        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
+    let error = data
+        .with_hints(ChartHints {
+            judge_multiplier: Some(f64::NAN),
+            ..ChartHints::default()
+        })
+        .expect_err("NaN judge multiplier is rejected");
+    assert!(matches!(
+        error,
+        ChartError::InvalidHint {
+            field: "judge_multiplier",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn chart_data_with_hints_rejects_non_finite_life_delta() {
+    let data: ChartData =
+        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
+    let error = data
+        .with_hints(ChartHints {
+            life_deltas: Some(LifeDeltas {
+                perfect: f64::INFINITY,
+                ..LifeDeltas::default()
+            }),
+            ..ChartHints::default()
+        })
+        .expect_err("infinite life delta is rejected");
+    assert!(matches!(
+        error,
+        ChartError::InvalidHint {
+            field: "life_deltas.perfect",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn chart_new_rejects_non_finite_metadata() {
+    let data: ChartData =
+        ChartData::new(120.0, 240, vec![], vec![]).expect("valid empty chart data");
+    let error = Chart::new(
+        SongInfo::default(),
+        ChartInfo {
+            total: Some(f64::INFINITY),
+            ..ChartInfo::default()
+        },
+        data,
+    )
+    .expect_err("infinite total is rejected");
+    assert!(matches!(
+        error,
+        ChartError::InvalidMetadata { field: "total", .. }
+    ));
+}
+
+#[test]
+fn chart_new_rejects_parent_traversal_path() {
+    let data: ChartData = ChartData::new(
+        120.0,
+        240,
+        vec![],
+        vec![AudioAsset::from_path_buf(
+            PathBuf::from("../outside.wav"),
+            Duration::ZERO,
+            None,
+        )],
+    )
+    .expect("audio table itself is valid");
+    let error = Chart::new(SongInfo::default(), ChartInfo::default(), data)
+        .expect_err("parent traversal is rejected");
+    assert!(matches!(
+        error,
+        ChartError::UnsafePath {
+            reason: "parent directory traversal",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn chart_new_accepts_windows_style_relative_path() {
+    let data: ChartData = ChartData::new(
+        120.0,
+        240,
+        vec![],
+        vec![AudioAsset::from_path_buf(
+            PathBuf::from("sub\\kick.wav"),
+            Duration::ZERO,
+            None,
+        )],
+    )
+    .expect("audio table itself is valid");
+    Chart::new(SongInfo::default(), ChartInfo::default(), data)
+        .expect("backslash-normalized relative path is safe");
+}
+
+#[test]
+fn chart_data_rejects_non_finite_judge_rank_event() {
+    let error = ChartData::<(), NoCustomEvent>::new(
+        120.0,
+        240,
+        vec![Event::new(480, EventKind::JudgeRank { percent: f64::NAN })],
+        vec![],
+    )
+    .expect_err("NaN JudgeRank percentage is rejected");
+    assert!(matches!(
+        error,
+        ChartError::InvalidJudgeRank { tick: 480, .. }
+    ));
 }

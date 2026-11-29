@@ -14,8 +14,8 @@ use std::num::NonZeroU8;
 use std::time::Duration;
 
 use bmsrs_chart::{
-    Chart, ChartData, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind, NoteRole,
-    NoteSide, SongInfo, TimingTrack,
+    Chart, ChartData, ChartHints, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind,
+    NoteRole, NoteSide, SongInfo, TimingTrack,
 };
 use bmsrs_player::{Player, Viewport};
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
@@ -85,8 +85,12 @@ fn build_chart(n: usize) -> Chart {
 
     let data = ChartData::new(120.0, RESOLUTION, events, vec![])
         .unwrap()
-        .with_judge_multiplier(Some(1.0))
-        .with_life_multiplier(Some(1.0));
+        .with_hints(ChartHints {
+            judge_multiplier: Some(1.0),
+            life_multiplier: Some(1.0),
+            ..ChartHints::default()
+        })
+        .unwrap();
     Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap()
 }
 
@@ -186,8 +190,12 @@ fn build_dense_chart(n_notes: usize, bgm_per_beat: usize) -> Chart {
         )],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
     Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap()
 }
 

@@ -7,9 +7,16 @@ use std::time::Duration;
 
 use bmsrs_bms_model::Audio;
 use bmsrs_bms_values::{ExWavParams, WavCmdParams, WavIndex};
-use bmsrs_chart::{AudioAsset, AudioIndex};
+use bmsrs_chart::{AudioAsset, AudioIndex, ChartError, sanitize_asset_path};
 
-use super::BmsConverter;
+use super::{BmsConverter, ProcessError};
+
+/// WAV lookup, audio asset table, and BMD synthesis sidecar.
+type AudioAssets = (
+    BTreeMap<WavIndex, AudioIndex>,
+    Vec<AudioAsset>,
+    BTreeMap<AudioIndex, bmsrs_bms_model::SynthParams>,
+);
 
 /// Sidecar for BMS audio parameters.
 ///
@@ -48,13 +55,12 @@ impl From<&Audio> for BmsAudio {
 
 impl BmsConverter<'_> {
     /// Build WAV audio assets and return the lookup table and asset vector.
-    pub fn build_audio_assets(
-        bms_audio: &Audio,
-    ) -> (
-        BTreeMap<WavIndex, AudioIndex>,
-        Vec<AudioAsset>,
-        BTreeMap<AudioIndex, bmsrs_bms_model::SynthParams>,
-    ) {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProcessError::ChartData`] when a resolved path is not a safe
+    /// relative path.
+    pub fn build_audio_assets(bms_audio: &Audio) -> Result<AudioAssets, ProcessError> {
         let mut wav_map = BTreeMap::new();
         let mut audio_assets = Vec::new();
         let mut synth_assets = BTreeMap::new();
@@ -67,8 +73,14 @@ impl BmsConverter<'_> {
                         || PathBuf::from(path),
                         |prefix| Path::new(prefix).join(path),
                     );
+                    let safe_path = sanitize_asset_path(&resolved_path).map_err(|error| {
+                        ProcessError::ChartData(ChartError::UnsafePath {
+                            path: error.path,
+                            reason: error.reason,
+                        })
+                    })?;
                     audio_assets.push(AudioAsset {
-                        path: Arc::from(resolved_path),
+                        path: Arc::from(safe_path),
                         start: Duration::ZERO,
                         duration: None,
                     });
@@ -84,6 +96,6 @@ impl BmsConverter<'_> {
             }
             wav_map.insert(wav_id, idx);
         }
-        (wav_map, audio_assets, synth_assets)
+        Ok((wav_map, audio_assets, synth_assets))
     }
 }
