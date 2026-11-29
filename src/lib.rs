@@ -43,8 +43,8 @@ pub mod bms {
     pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
     pub use processor::{
-        AssetLookup, BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind,
-        ProcessError, Processed,
+        BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError,
+        Processed,
     };
 
     /// Every BMS mode family: the [`Layout`] trait
@@ -220,20 +220,6 @@ pub mod bms {
         layout: impl processor::layout::Layout,
     ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
         processor::Processor::process_with(bms, layout)
-            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
-    }
-
-    /// Convert `Bms` to a chart with an explicit layout and asset policy.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`processor::ProcessError`] when conversion fails.
-    pub fn process_with_assets(
-        bms: &model::Bms,
-        layout: impl processor::layout::Layout,
-        assets: processor::AssetLookup<'_>,
-    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
-        processor::Processor::process_with_assets(bms, layout, assets)
             .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 

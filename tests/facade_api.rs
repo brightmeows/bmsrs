@@ -166,7 +166,6 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::Outcome<bmsrs::bms::Bms, bmsrs::bms::Diagnostic>>(),
         named::<bmsrs::bms::Processed>(),
         named::<bmsrs::bms::ProcessError>(),
-        named::<bmsrs::bms::AssetLookup>(),
         named::<bmsrs::bms::BmsAudio>(),
         named::<bmsrs::bms::BmsCustomEvent>(),
         named::<bmsrs::bms::BmsGameplay>(),
@@ -193,7 +192,7 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::Severity>(),
         named::<bmsrs::bms::SourceSpan>(),
     ];
-    assert_eq!(resolved.len(), 30);
+    assert_eq!(resolved.len(), 29);
     // `type_name` reports the defining crate, not the re-export path, so the
     // value only has to exist; resolving these paths is the assertion.
     assert!(resolved.iter().all(|name| !name.is_empty()));

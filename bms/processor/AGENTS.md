@@ -71,7 +71,6 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 | Undefined reference warnings | Undefined BMP/TEXT/SWBGA/EXRANK references emit `MissingBmpDefinition`/`MissingTextDefinition`/`MissingSwBgaDefinition`/`MissingExRankDefinition` with the resolved key and tick; the corresponding event is dropped or carries a clear/blank semantics |
 | `#PATH_WAV` | Joined when constructing `AudioAsset.path`; the raw prefix stays in `Processed.audio.path_wav`; an absolute prefix makes the joined path unsafe and the process fails |
 | Resource paths | Audio, BGA, video, and `ChartInfo` image paths go through `bmsrs_chart::sanitize_asset_path`: backslashes are treated as separators; absolute paths, drive prefixes, `..`, NUL, and empty paths reach `ChartError::UnsafePath` |
-| Asset existence | `AssetLookup::Probe` asks a caller-supplied closure about each audio and BGA path and reports `MissingAssetFile`; the processor itself never touches the file system (`Declared` is the default) |
 | Warning shape | `ProcessWarning { span, kind }`; `ProcessWarningKind` carries the payload, `span` is the source line when available |
 | `#BPM 0` | Returns `ProcessError::ZeroBpm` instead of falling back to 130; the current time model cannot represent zero BPM |
 | Conversion steps belong to `BmsConverter` | `collect_*`/`build_*` are methods on the private internal `BmsConverter`, not free functions |
@@ -102,7 +101,7 @@ feature is missing by accident.
 | `#CDDA` / `#MIDIFILE` | only stored in the `audio` sidecar; no playback abstraction | a player needs CD or MIDI sources |
 | KaleidBeat free zones | BMS text carries them as `BmsChannel::Extension`; `BmsKaleid.objects` holds them as `KaleidObjectKind::FreeZone`, and free-zone judgment semantics stay in the consumer's player | a player needs a shared free-zone evaluation model |
 | KaleidBeat conditional branches | structure, conditions, and branch rows are preserved; condition evaluation, DEFAULT-based scoring, and branch replay stay in the consumer's player | a player needs the shared evaluation model |
-| BMD synthesis audio | synthetic `AudioAsset.path` values (`bmd:<wav-id>`) and `BmsKaleid.synth`; a player without the sidecar sees them as missing files, and the processor never probes those paths | a generic player needs a first-class synth source |
+| BMD synthesis audio | synthetic `AudioAsset.path` values (`bmd:<wav-id>`) and `BmsKaleid.synth`; a player without the sidecar sees them as missing files | a generic player needs a first-class synth source |
 | BGM layering | BGM events stay separate; only judgeable notes merge `NoteAudio`; beatoraja (`bgnotes`) and bmz-player (`bgm_events`) keep them separate as well | a real chart needs BGM layers merged |
 | Warning precision | line-level `SourceSpan`; the exact note or cell is not stored; jbms-parser logs are line-based and bmz-player warnings carry keys but no cells | an editor needs cell-level warning highlighting |
 

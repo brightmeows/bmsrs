@@ -171,29 +171,6 @@ impl From<&Gameplay> for BmsGameplay {
 /// Default beat resolution for BMS charts (ticks per quarter note).
 const RESOLUTION: u64 = 240;
 
-/// How the processor treats the sound and image files a chart references.
-///
-/// The processor never touches the file system itself; callers that want
-/// existence checks supply a probe.
-#[derive(Clone, Copy)]
-pub enum AssetLookup<'a> {
-    /// Only the declared references are kept; nothing is checked.
-    Declared,
-    /// Ask `probe` about each referenced path (relative to the chart file) and
-    /// report the ones it rejects. The probe owns the file-system policy, so
-    /// the processor stays free of I/O.
-    Probe(&'a dyn Fn(&std::path::Path) -> bool),
-}
-
-impl std::fmt::Debug for AssetLookup<'_> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Declared => formatter.write_str("Declared"),
-            Self::Probe(_) => formatter.write_str("Probe(..)"),
-        }
-    }
-}
-
 impl Processor {
     /// Process a BMS chart with an explicit mode-family layout.
     ///
@@ -203,23 +180,8 @@ impl Processor {
     /// variant from the chart: `process_with(bms, Bme)` or
     /// `process_with(bms, PmsLayout::detect(bms))`.
     ///
-    /// # Errors
-    ///
-    /// Returns [`ProcessError::Timing`] when timing track construction fails
-    /// (initial BPM missing, zero, or non-finite), and
-    /// [`ProcessError::ChartData`] when a resource path or chart invariant is
-    /// invalid.
-    pub fn process_with(
-        bms: &Bms,
-        layout: impl Layout,
-    ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
-        Self::process_with_assets(bms, layout, AssetLookup::Declared)
-    }
-
-    /// Process a BMS chart with an explicit layout and asset policy.
-    ///
-    /// `assets` decides whether referenced file paths are checked for
-    /// existence through a caller-supplied probe; see [`AssetLookup`].
+    /// The processor never touches the file system: it keeps the paths the
+    /// chart declares and does not check that the files exist.
     ///
     /// # Errors
     ///
@@ -229,12 +191,11 @@ impl Processor {
     /// invalid.
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "by value matches process_with, so one layout expression serves both entry points"
+        reason = "by value lets a zero-sized family be written bare: process_with(bms, Bme)"
     )]
-    pub fn process_with_assets(
+    pub fn process_with(
         bms: &Bms,
         layout: impl Layout,
-        assets: AssetLookup<'_>,
     ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
         let init_bpm = bms.timing.bpm.unwrap_or(130.0);
         if init_bpm == 0.0 {
@@ -339,33 +300,6 @@ impl Processor {
         let kaleid = kaleid::build(bms, &synth_assets);
 
         let chart = Chart::new(song, chart_info, data)?;
-        if let AssetLookup::Probe(probe) = assets {
-            for asset in chart.data().audio_assets() {
-                if asset.path.to_string_lossy().starts_with("bmd:") {
-                    continue;
-                }
-                if !probe(&asset.path) {
-                    warnings.push(ProcessWarning::new(
-                        None,
-                        ProcessWarningKind::MissingAssetFile {
-                            path: asset.path.display().to_string(),
-                        },
-                    ));
-                }
-            }
-            for resource in &chart.chart_info().bga_resources {
-                if let BgaResourceContent::File { path, .. } = resource
-                    && !probe(path)
-                {
-                    warnings.push(ProcessWarning::new(
-                        None,
-                        ProcessWarningKind::MissingAssetFile {
-                            path: path.display().to_string(),
-                        },
-                    ));
-                }
-            }
-        }
 
         Ok(Outcome::new(
             Processed {
@@ -410,7 +344,7 @@ impl Processor {
 /// Holds the source document [`Bms`], the measure tick table [`MeasureTable`],
 /// and the event buffer being built, so each `collect_*` step writes directly to
 /// the internal `events` without the caller passing `&mut Vec`. Used only inside
-/// [`Processor::process_with_assets`].
+/// [`Processor::process_with`].
 ///
 /// The conversion methods live in domain modules: [`timing`] (BPM, STOP,
 /// SCROLL, SPEED, bar lines), [`notes`] (playable notes, BGM, long notes),
@@ -423,7 +357,7 @@ struct BmsConverter<'a> {
     /// Measure to cumulative tick lookup table.
     table: &'a MeasureTable,
     /// Event vector being built, eventually taken by
-    /// [`Processor::process_with_assets`].
+    /// [`Processor::process_with`].
     events: Vec<BmsEvent>,
     /// Recoverable warnings collected during processing.
     warnings: Vec<ProcessWarning>,
