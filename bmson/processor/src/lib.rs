@@ -26,16 +26,16 @@ mod slice;
 pub mod layout;
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use bmsrs_bmson_model::{BpmEvent, StopEvent as BmsonStopEvent};
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
-    Chart, ChartData, ChartDataOverlays, ChartError, ChartInfo, Damage, Event, EventKind, Lane,
+    Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, Lane,
     LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteAudio, NoteExt, NoteKind, NoteRole, NoteSide,
-    SongInfo, StopEvent, TimingTrack, TimingTrackError,
+    SongInfo, StopEvent, TimingTrack, TimingTrackError, sanitize_asset_path,
 };
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
@@ -93,6 +93,8 @@ pub enum ProcessError {
     #[error(transparent)]
     Timing(#[from] TimingTrackError),
     /// Chart data construction or validation failed.
+    ///
+    /// This includes non-finite chart hints and metadata.
     #[error(transparent)]
     ChartData(#[from] ChartError),
     /// The `generic-nkeys` mode key count must be positive and within `u8`
@@ -139,7 +141,9 @@ impl Processor {
     /// # Errors
     ///
     /// Returns [`ProcessError::Timing`] when timing track construction fails
-    /// (invalid initial BPM or zero resolution).
+    /// (invalid initial BPM or zero resolution), and
+    /// [`ProcessError::ChartData`] when a chart hint or metadata value is not
+    /// finite.
     #[expect(
         clippy::needless_pass_by_value,
         reason = "by value lets a zero-sized family be written bare: process_with(bmson, Beat)"
@@ -164,6 +168,8 @@ impl Processor {
     ///
     /// - Returns [`ProcessError::Timing`] when timing track construction fails
     ///   (invalid initial BPM or zero resolution).
+    /// - Returns [`ProcessError::ChartData`] when a chart hint or metadata
+    ///   value is not finite.
     /// - Returns [`ProcessError::InvalidKeyCount`] when `mode_hint` is
     ///   `generic-nkeys` but the key count is 0 or above 255 (the index bound of
     ///   [`Lane::Key`]); otherwise every note would be dropped silently by the
@@ -261,7 +267,7 @@ impl Processor {
             conv.events,
             conv.audio_assets,
         )?
-        .with_overlays(ChartDataOverlays {
+        .with_hints(ChartHints {
             judge_multiplier: Some(bmson_data.judge_multiplier),
             life_multiplier: Some(bmson_data.life_multiplier),
             ln_type_hint: bmson_data.ln_type_hint.map(ln_type_to_hint),
@@ -269,7 +275,7 @@ impl Processor {
             ln_life_hint: ln_life_to_hint(bmson_data.ln_life_hint),
             judge_deltas,
             life_deltas,
-        });
+        })?;
 
         let kaleid = BmsonKaleid::from_bmson(bmson, conv.filters);
         Ok(Outcome::new(
@@ -677,59 +683,10 @@ impl BmsonConverter<'_> {
 /// NUL bytes, and empty paths; normalizes backslashes to forward slashes so
 /// Windows-style paths also resolve on Unix.
 fn normalize_path(path: &Path) -> Result<PathBuf, ProcessError> {
-    let raw = path.to_string_lossy();
-    if raw.contains('\0') {
-        return Err(ProcessError::UnsafePath {
-            path: raw.into_owned(),
-            reason: "NUL byte",
-        });
-    }
-    if raw.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-        && raw.as_bytes().get(1) == Some(&b':')
-    {
-        return Err(ProcessError::UnsafePath {
-            path: raw.into_owned(),
-            reason: "drive prefix",
-        });
-    }
-
-    let normalized = raw.replace('\\', "/");
-    let normalized_path = PathBuf::from(&normalized);
-    if normalized_path.is_absolute() {
-        return Err(ProcessError::UnsafePath {
-            path: raw.into_owned(),
-            reason: "absolute path",
-        });
-    }
-
-    let mut safe = PathBuf::new();
-    for component in normalized_path.components() {
-        match component {
-            Component::Normal(part) => safe.push(part),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                return Err(ProcessError::UnsafePath {
-                    path: raw.into_owned(),
-                    reason: "parent directory traversal",
-                });
-            }
-            Component::RootDir | Component::Prefix(_) => {
-                return Err(ProcessError::UnsafePath {
-                    path: raw.into_owned(),
-                    reason: "absolute path",
-                });
-            }
-        }
-    }
-
-    if safe.as_os_str().is_empty() {
-        return Err(ProcessError::UnsafePath {
-            path: raw.into_owned(),
-            reason: "empty path",
-        });
-    }
-
-    Ok(safe)
+    sanitize_asset_path(path).map_err(|error| ProcessError::UnsafePath {
+        path: error.path,
+        reason: error.reason,
+    })
 }
 
 /// Normalize an optional path and convert it to `String`.

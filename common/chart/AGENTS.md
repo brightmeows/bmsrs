@@ -77,16 +77,17 @@ queries.
 | `Event`'s `tick()` method | uniform access to the tick field of every variant |
 | `Event::sort_key()` | the `(tick, priority)` composite key and the only same-tick ordering entry point |
 | `ChartData::new(init_bpm, resolution, events, audio_assets)` | sorts events, validates, and returns the only public constructor result; fields are private |
-| `ChartData::validate()` | private constructor guard: positive finite `init_bpm`, positive `resolution`, positive finite BPM events, finite SCROLL/SPEED rates, and note/BGM audio indices |
+| `ChartData::validate()` | private constructor guard: positive finite `init_bpm`, positive `resolution`, finite chart hints, positive finite BPM events, finite SCROLL/SPEED rates, finite JudgeRank percentages, and note/BGM audio indices |
 | `ChartData::try_map_events` / `try_filter_map_events` | re-sort and revalidate after a transformation; return `Result` |
-| `ChartDataOverlays` / `with_overlays` | groups the seven chart-level overlays; individual `with_*` setters remain for single-field changes |
-| `Chart::new(song, chart, data)` | validates BGA resource references; the embedded `ChartData` is already valid |
+| `ChartHints` / `with_hints` | groups the seven chart-level hints, replaces them as one block, and validates finite multipliers and life deltas; there are no per-field hint setters |
+| `Chart::new(song, chart, data)` | validates finite numeric metadata, safe resource paths, and BGA resource references; the embedded `ChartData` is already valid |
+| Resource paths | `AudioAsset.path`, `BgaResourceContent::File.path`, `VideoAsset.path`, and the `ChartInfo` image paths are safe relative paths in a validated `Chart`; `sanitize_asset_path` normalizes backslashes and rejects absolute paths, drive prefixes, `..`, NUL, and empty paths |
 | `Player::new` | infallible; consumes an already validated `Chart` |
 | BPM/Stop single source | `EventKind::Bpm`/`EventKind::Stop` are authoritative; `TimingTrack::from_events` derives the timing cache |
 | Negative BPM | changes are dropped with a processor warning and a negative initial BPM is rejected; time flowing backwards (a negative BPM segment) is not modeled. Negative SCROLL rates, which reverse only the visual scrolling, are supported. bmz-player clamps invalid changes to `1.0` and reflects the judgment clock around the latest negative event (`reflect_time` over `TimeUs(i64)`), which needs a signed time domain; both deliberately not followed (beatoraja drops the changes) |
 | Same-tick STOP | BMS keeps the last stop (matching beatoraja); BMSON sums durations per the bmson specification; `TimingTrack::new` applies last-wins defensively. jbms-parser keeps the last bmson stop instead; the specification (and bmz-player) sum, and bmsrs follows the specification |
 | Stop durations are time, not ticks | `EventKind::Stop`/`StopEvent` hold `Duration`; processors convert `#STOP` through the tick's BPM and `#STP`/BMSON pulses directly, so no tick quantization remains |
-| `ChartInfo.judge_rank` / `total` / `volwav_percent` | raw source values (`JudgeRankSpec` carries the `BmsRank`/`DefExRank`/`BmsonJudgeRank` kind); the percentage-to-window mapping is engine policy and stays with the caller |
+| `ChartInfo.judge_rank` / `total` / `volwav_percent` | raw source values (`JudgeRankSpec` carries the `BmsRank`/`DefExRank`/`BmsonJudgeRank` kind); numeric values are finite in a validated `Chart`, and the percentage-to-window mapping is engine policy and stays with the caller |
 | `ChartInfo.miss_text` | nanasi `#TEXT00`; belongs to the miss system and never becomes a channel event |
 | `EventKind::Bga` clears layers | `resource_id: None` means the layer shows nothing (undefined BMP reference); `Some` indexes `bga_resources` |
 | `TextDisplay` carries its body | the resolved text travels in the event (`Arc<str>`); an empty string clears the display; `text_index` no longer exists |

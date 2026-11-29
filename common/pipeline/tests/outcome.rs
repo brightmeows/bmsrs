@@ -53,9 +53,9 @@ fn outcome_into_result_keeps_all_diagnostics_on_error() {
     let outcome = Outcome::new("chart", diagnostics);
     let returned = outcome.into_result().expect_err("error severity fails");
     assert_eq!(returned.len(), 3);
-    assert_eq!(returned[0].message, "warning");
-    assert_eq!(returned[1].message, "error");
-    assert_eq!(returned[2].message, "information");
+    assert_eq!(returned.diagnostics[0].message, "warning");
+    assert_eq!(returned.diagnostics[1].message, "error");
+    assert_eq!(returned.diagnostics[2].message, "information");
 }
 
 #[test]
@@ -100,9 +100,23 @@ fn diagnostic_code_strings_are_stable() {
 fn diagnostic_keeps_fields() {
     let diagnostic = Diagnostic::new(Severity::Warning, "message")
         .with_span(SourceSpan::new(1, 3))
+        .with_line(2)
         .with_code(DiagnosticCode::DuplicateDefinition);
     assert!(!diagnostic.is_error());
     assert_eq!(diagnostic.span, Some(SourceSpan::new(1, 3)));
+    assert_eq!(diagnostic.line, Some(2));
     assert_eq!(diagnostic.message, "message");
     assert_eq!(diagnostic.code, Some(DiagnosticCode::DuplicateDefinition));
+}
+
+#[test]
+fn diagnostic_display_includes_code_line_span_and_message() {
+    let diagnostic = Diagnostic::new(Severity::Error, "bad value")
+        .with_code(DiagnosticCode::Syntax)
+        .with_line(7)
+        .with_span(SourceSpan::new(12, 15));
+    assert_eq!(
+        diagnostic.to_string(),
+        "error [syntax] at line 7 (12..15): bad value"
+    );
 }

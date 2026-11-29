@@ -165,16 +165,21 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::Bms>(),
         named::<bmsrs::bms::Outcome<bmsrs::bms::Bms, bmsrs::bms::Diagnostic>>(),
         named::<bmsrs::bms::Processed>(),
-        named::<bmsrs::bms::ProcessWarning>(),
         named::<bmsrs::bms::ProcessError>(),
         named::<bmsrs::bms::AssetLookup>(),
+        named::<bmsrs::bms::BmsAudio>(),
+        named::<bmsrs::bms::BmsCustomEvent>(),
+        named::<bmsrs::bms::BmsGameplay>(),
+        named::<bmsrs::bms::BmsKaleid>(),
+        named::<bmsrs::bms::BmsNoteExt>(),
+        named::<bmsrs::bms::KaleidObject>(),
+        named::<bmsrs::bms::KaleidObjectKind>(),
+        named::<bmsrs::bms::SourceEncoding>(),
         named::<bmsrs::bms::layout::ChannelPos>(),
         named::<bmsrs::bms::layout::DscOctFp>(),
         named::<bmsrs::bms::layout::Nanasi>(),
         named::<bmsrs::bms::layout::Pms>(),
         named::<bmsrs::bms::layout::PmsBme>(),
-        named::<bmsrs::bms::TextRange>(),
-        named::<bmsrs::bms::BmsTokenizeError>(),
         named::<bmsrs::bms::TextDecodeError>(),
         named::<bmsrs::bms::SyntaxOptions>(),
         named::<bmsrs::bms::Input>(),
@@ -184,9 +189,11 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::ControlFlowCompat>(),
         named::<bmsrs::bms::ParseError>(),
         named::<bmsrs::bms::Diagnostic>(),
-        named::<bmsrs::bms::DiagnosticKind>(),
+        named::<bmsrs::bms::DiagnosticCode>(),
+        named::<bmsrs::bms::Severity>(),
+        named::<bmsrs::bms::SourceSpan>(),
     ];
-    assert_eq!(resolved.len(), 23);
+    assert_eq!(resolved.len(), 30);
     // `type_name` reports the defining crate, not the re-export path, so the
     // value only has to exist; resolving these paths is the assertion.
     assert!(resolved.iter().all(|name| !name.is_empty()));
@@ -209,13 +216,22 @@ fn curated_bmson_module_names_the_types_its_signatures_use() {
         named::<bmsrs::bmson::Input>(),
         named::<bmsrs::bmson::SourceFormat>(),
         named::<bmsrs::bmson::layout::GenericLayout>(),
-        named::<bmsrs::bmson::Outcome<bmsrs::bmson::Processed, bmsrs::bmson::ProcessWarning>>(),
+        named::<bmsrs::bmson::Outcome<bmsrs::bmson::Processed, bmsrs::bmson::Diagnostic>>(),
         named::<bmsrs::bmson::Processed>(),
-        named::<bmsrs::bmson::ProcessWarning>(),
         named::<bmsrs::bmson::ProcessError>(),
         named::<bmsrs::bmson::ParseError>(),
+        named::<bmsrs::bmson::BmsonNoteExt>(),
+        named::<bmsrs::bmson::BmsonKaleid>(),
+        named::<bmsrs::bmson::BmsonError>(),
+        named::<bmsrs::bmson::DetectedVersion>(),
+        named::<bmsrs::bmson::UpgradeError>(),
+        named::<bmsrs::bmson::TextDecodeError>(),
+        named::<bmsrs::bmson::Diagnostic>(),
+        named::<bmsrs::bmson::DiagnosticCode>(),
+        named::<bmsrs::bmson::Severity>(),
+        named::<bmsrs::bmson::SourceSpan>(),
     ];
-    assert_eq!(resolved.len(), 9);
+    assert_eq!(resolved.len(), 18);
     assert!(resolved.iter().all(|name| !name.is_empty()));
 
     bmson_layout::<bmsrs::bmson::Beat>();
@@ -224,7 +240,7 @@ fn curated_bmson_module_names_the_types_its_signatures_use() {
 
 #[test]
 fn pipeline_diagnostics_keep_the_syntax_control_flow_distinction() {
-    use bmsrs::pipeline::{Diagnostic, DiagnosticCode};
+    use bmsrs::pipeline::DiagnosticCode;
 
     // An unclosed control-flow block is a structure warning, not a syntax one.
     let unclosed = bmsrs::bms::parse(bmsrs::bms::Input::text(
@@ -234,8 +250,7 @@ fn pipeline_diagnostics_keep_the_syntax_control_flow_distinction() {
     .expect("valid BMS");
     let codes: Vec<_> = unclosed
         .diagnostics
-        .into_iter()
-        .map(Diagnostic::from)
+        .iter()
         .filter_map(|diagnostic| diagnostic.code)
         .collect();
     assert!(codes.contains(&DiagnosticCode::ControlFlow));
@@ -249,8 +264,7 @@ fn pipeline_diagnostics_keep_the_syntax_control_flow_distinction() {
     .expect("valid BMS");
     let invalid_codes: Vec<_> = invalid
         .diagnostics
-        .into_iter()
-        .map(Diagnostic::from)
+        .iter()
         .filter_map(|diagnostic| diagnostic.code)
         .collect();
     assert!(invalid_codes.contains(&DiagnosticCode::Syntax));
@@ -259,7 +273,7 @@ fn pipeline_diagnostics_keep_the_syntax_control_flow_distinction() {
 
 #[test]
 fn control_flow_warning_stays_in_diagnostics() {
-    use bmsrs::bms::{DiagnosticKind, SyntaxOptions};
+    use bmsrs::bms::SyntaxOptions;
     use bmsrs::pipeline::{DiagnosticCode, Severity};
 
     // An unclosed `#RANDOM` is warning-grade in the syntax layer; the facade
@@ -278,15 +292,7 @@ fn control_flow_warning_stays_in_diagnostics() {
     let unclosed = parsed
         .diagnostics
         .iter()
-        .find(|warning| {
-            matches!(
-                warning.kind,
-                DiagnosticKind::Cst {
-                    code: DiagnosticCode::ControlFlow,
-                    ..
-                }
-            )
-        })
+        .find(|warning| warning.code == Some(DiagnosticCode::ControlFlow))
         .expect("the unclosed block is reported");
     assert_eq!(unclosed.severity, Severity::Warning);
     assert!(!unclosed.is_error());
@@ -302,9 +308,7 @@ fn syntax_error_keeps_error_severity_at_the_pipeline_exit() {
     let diagnostic = parsed
         .diagnostics
         .iter()
-        .find(|warning| matches!(warning.kind, bmsrs::bms::DiagnosticKind::Cst { .. }))
-        .cloned()
-        .map(bmsrs::pipeline::Diagnostic::from)
+        .find(|diagnostic| diagnostic.code == Some(bmsrs::pipeline::DiagnosticCode::Syntax))
         .expect("one CST diagnostic");
 
     assert_eq!(diagnostic.severity, bmsrs::pipeline::Severity::Error);
@@ -381,52 +385,68 @@ fn prelude_exports_every_type_and_no_functions() {
     }
 
     // The prelude is types and traits only; every item is named here so a
-    // dropped re-export fails to compile. The bmson Processed, ProcessWarning,
-    // ParseError, and Layout share their names with bms and stay behind
-    // `bmsrs::bmson::`.
+    // dropped re-export fails to compile. The bmson Processed, ParseError, and
+    // Layout share their names with bms and stay behind `bmsrs::bmson::`.
     let resolved = [
         named::<AssetLookup>(),
         named::<Bms>(),
-        named::<Diagnostic>(),
-        named::<DiagnosticKind>(),
+        named::<BmsAudio>(),
+        named::<BmsCustomEvent>(),
+        named::<BmsGameplay>(),
+        named::<BmsKaleid>(),
+        named::<BmsNoteExt>(),
         named::<BranchMismatch>(),
         named::<BranchSelection>(),
         named::<ControlFlowCompat>(),
         named::<FirstBranch>(),
         named::<Input>(),
         named::<JavaRandom>(),
+        named::<KaleidObject>(),
+        named::<KaleidObjectKind>(),
         named::<Lr2Mt19937>(),
         named::<Outcome<Bms, Diagnostic>>(),
         named::<ParseError>(),
         named::<SyntaxOptions>(),
         named::<ProcessError>(),
-        named::<ProcessWarning>(),
         named::<Processed>(),
+        named::<SourceEncoding>(),
         named::<SourceFormat>(),
         named::<TextDecodeError>(),
-        named::<TextRange>(),
-        named::<BmsTokenizeError>(),
         named::<Bme>(),
         named::<Chart>(),
         named::<ChartData>(),
-        named::<ChartDataOverlays>(),
+        named::<ChartError>(),
+        named::<ChartHints>(),
         named::<Event>(),
         named::<EventKind<()>>(),
+        named::<JudgementDeltas>(),
         named::<Lane>(),
+        named::<LifeDeltas>(),
+        named::<LnJudgeHint>(),
+        named::<LnLifeHint>(),
+        named::<LnTypeHint>(),
         named::<Note>(),
         named::<NoteKind>(),
         named::<NoteRole>(),
         named::<TimingTrack>(),
+        named::<Diagnostic>(),
         named::<DiagnosticCode>(),
+        named::<OutcomeError<Diagnostic>>(),
         named::<Severity>(),
         named::<SourceSpan>(),
         named::<Player>(),
     ];
     #[cfg(feature = "bmson")]
-    let bmson_only = [named::<Beat>(), named::<GenericLayout>(), named::<Bmson>()];
+    let bmson_only = [
+        named::<Beat>(),
+        named::<Bmson>(),
+        named::<BmsonKaleid>(),
+        named::<BmsonNoteExt>(),
+        named::<GenericLayout>(),
+    ];
     #[cfg(not(feature = "bmson"))]
     let bmson_only: [&'static str; 0] = [];
-    let expected = if cfg!(feature = "bmson") { 39 } else { 36 };
+    let expected = if cfg!(feature = "bmson") { 52 } else { 47 };
     assert_eq!(resolved.len() + bmson_only.len(), expected);
     assert!(resolved.iter().all(|name| !name.is_empty()));
     assert!(bmson_only.iter().all(|name| !name.is_empty()));
@@ -490,13 +510,7 @@ fn parse_from_selection_returns_recovered_error_in_diagnostics() {
         .iter()
         .find(|diagnostic| diagnostic.is_error())
         .expect("the syntax error is recovered");
-    assert!(matches!(
-        diagnostic.kind,
-        bmsrs::bms::DiagnosticKind::Cst {
-            code: DiagnosticCode::Syntax,
-            ..
-        }
-    ));
+    assert_eq!(diagnostic.code, Some(DiagnosticCode::Syntax));
     assert!(replay.into_result().is_err());
 }
 

@@ -55,9 +55,9 @@ use bmsrs_bms_values::{
     SeekIndex, TextIndex,
 };
 use bmsrs_chart::{
-    BgaResourceContent, BpmLookup, Chart, ChartData, ChartError, ChartInfo, Event, EventKind,
-    JudgeRankKind, JudgeRankSpec, Lane, Note, NoteKind, NoteSide, SongInfo, SwBgaResource,
-    SwBgaResourceId, TimingTrack, TimingTrackError,
+    BgaResourceContent, BpmLookup, Chart, ChartData, ChartError, ChartHints, ChartInfo, Event,
+    EventKind, JudgeRankKind, JudgeRankSpec, Lane, Note, NoteKind, NoteSide, SongInfo,
+    SwBgaResource, SwBgaResourceId, TimingTrack, TimingTrackError, sanitize_asset_path,
 };
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
@@ -97,6 +97,9 @@ pub enum ProcessError {
     #[error(transparent)]
     Timing(#[from] TimingTrackError),
     /// Chart data construction or validation failed.
+    ///
+    /// This includes unsafe resource paths, non-finite chart metadata, and
+    /// non-finite chart hints.
     #[error(transparent)]
     ChartData(#[from] ChartError),
     /// Initial BPM is zero.
@@ -203,7 +206,9 @@ impl Processor {
     /// # Errors
     ///
     /// Returns [`ProcessError::Timing`] when timing track construction fails
-    /// (initial BPM missing, zero, or non-finite).
+    /// (initial BPM missing, zero, or non-finite), and
+    /// [`ProcessError::ChartData`] when a resource path or chart invariant is
+    /// invalid.
     pub fn process_with(
         bms: &Bms,
         layout: impl Layout,
@@ -219,7 +224,9 @@ impl Processor {
     /// # Errors
     ///
     /// Returns [`ProcessError::Timing`] when timing track construction fails
-    /// (initial BPM missing, zero, or non-finite).
+    /// (initial BPM missing, zero, or non-finite), and
+    /// [`ProcessError::ChartData`] when a resource path or chart invariant is
+    /// invalid.
     #[expect(
         clippy::needless_pass_by_value,
         reason = "by value matches process_with, so one layout expression serves both entry points"
@@ -244,7 +251,7 @@ impl Processor {
             warnings: Vec::new(),
         };
 
-        let (wav_map, audio_assets, synth_assets) = BmsConverter::build_audio_assets(&bms.audio);
+        let (wav_map, audio_assets, synth_assets) = BmsConverter::build_audio_assets(&bms.audio)?;
         let bpm_changes = conv.build_bpm_changes();
         let bpm_lookup = BpmLookup::new(init_bpm, &bpm_changes);
 
@@ -306,11 +313,15 @@ impl Processor {
         conv.collect_chart_quality_warnings(&table, &timing);
 
         let swbga_resources = conv.build_swbga_resources(&bmp_map);
-        let (song, chart_info) = conv.build_metadata(&bmp_map, swbga_resources);
+        let (song, chart_info) = conv.build_metadata(&bmp_map, swbga_resources)?;
         let ln_type_hint = conv.ln_type_hint();
 
-        let data = ChartData::new(init_bpm, RESOLUTION, conv.events, audio_assets)?
-            .with_ln_type_hint(ln_type_hint);
+        let data = ChartData::new(init_bpm, RESOLUTION, conv.events, audio_assets)?.with_hints(
+            ChartHints {
+                ln_type_hint,
+                ..ChartHints::default()
+            },
+        )?;
 
         // Warning aggregation: parser-layer value parse warnings come first (by
         // file position), followed by processor-layer missing-reference and
@@ -382,7 +393,9 @@ impl Processor {
     /// # Errors
     ///
     /// Returns [`ProcessError::Timing`] when timing track construction fails
-    /// (initial BPM missing, zero, or non-finite).
+    /// (initial BPM missing, zero, or non-finite), and
+    /// [`ProcessError::ChartData`] when a resource path or chart invariant is
+    /// invalid.
     pub fn process_default(bms: &Bms) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
         if bms.gameplay.oct_fp == Some(true) {
             Self::process_with(bms, DscOctFp)
@@ -674,16 +687,21 @@ impl BmsConverter<'_> {
         &mut self,
         bmp_map: &BTreeMap<BmpIndex, BmpEntry>,
         swbga_resources: Vec<SwBgaResource>,
-    ) -> (SongInfo, ChartInfo) {
+    ) -> Result<(SongInfo, ChartInfo), ProcessError> {
         let mut bga_resources: Vec<BgaResourceContent> = bmp_map
             .values()
-            .map(|e| BgaResourceContent::File {
-                path: e.path.clone().into(),
-                crop: e.crop,
+            .map(|e| {
+                let path = sanitize_asset_path(std::path::Path::new(&e.path)).map_err(|error| {
+                    ProcessError::ChartData(ChartError::UnsafePath {
+                        path: error.path,
+                        reason: error.reason,
+                    })
+                })?;
+                Ok(BgaResourceContent::File { path, crop: e.crop })
             })
-            .collect();
+            .collect::<Result<_, ProcessError>>()?;
         bga_resources.extend(self.extra_bga_contents.iter().cloned());
-        let video = self.build_video_asset();
+        let video = self.build_video_asset()?;
         // `#TEXT00` is the nanasi miss-time text; it belongs to the miss
         // system, not to channel 99 data.
         let miss_text = self
@@ -706,7 +724,7 @@ impl BmsConverter<'_> {
             }),
             (None, None) => None,
         };
-        (
+        Ok((
             SongInfo {
                 title: self.bms.metadata.title.clone().unwrap_or_default(),
                 artist: self.bms.metadata.artist.clone().unwrap_or_default(),
@@ -724,10 +742,18 @@ impl BmsConverter<'_> {
                     .map(|s| vec![s.to_owned()])
                     .unwrap_or_default(),
                 title_image: None,
-                back_image: self.bms.display.back_bmp.clone(),
-                eyecatch_image: self.bms.display.stage_file.clone(),
-                banner_image: self.bms.display.banner.clone(),
-                preview_music: self.bms.display.preview.clone(),
+                back_image: Self::normalize_optional_asset_path(
+                    self.bms.display.back_bmp.as_ref(),
+                )?,
+                eyecatch_image: Self::normalize_optional_asset_path(
+                    self.bms.display.stage_file.as_ref(),
+                )?,
+                banner_image: Self::normalize_optional_asset_path(
+                    self.bms.display.banner.as_ref(),
+                )?,
+                preview_music: Self::normalize_optional_asset_path(
+                    self.bms.display.preview.as_ref(),
+                )?,
                 miss_text,
                 bga_resources,
                 swbga_resources,
@@ -738,7 +764,29 @@ impl BmsConverter<'_> {
                 total_percent: None,
                 volwav_percent: self.volwav_percent(),
             },
-        )
+        ))
+    }
+
+    /// Normalize an optional BMS image path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProcessError::ChartData`] when the path is not a safe relative
+    /// path.
+    fn normalize_optional_asset_path(
+        path: Option<&String>,
+    ) -> Result<Option<String>, ProcessError> {
+        path.map(|raw| {
+            sanitize_asset_path(std::path::Path::new(raw))
+                .map(|safe| safe.to_string_lossy().into_owned())
+                .map_err(|error| {
+                    ProcessError::ChartData(ChartError::UnsafePath {
+                        path: error.path,
+                        reason: error.reason,
+                    })
+                })
+        })
+        .transpose()
     }
 
     /// Resolve `#VOLWAV` into the IR percentage, warning on out-of-range

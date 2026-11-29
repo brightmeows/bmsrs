@@ -107,7 +107,8 @@ a path derives the format from its extension, while text and bytes declare it
 (`Input::text(text, SourceFormat::Bms)`, `Input::bytes(bytes, SourceFormat::Bmd)`).
 Use `parse_with` when you need a custom branch generator or `SyntaxOptions`.
 The facade always collects diagnostics; call `Outcome::into_result()` when a
-recovered error must fail the parse.
+recovered error must fail the parse. Its `OutcomeError` keeps every diagnostic
+and implements `Error`, so it composes with `?`.
 `bmson::parse` takes the same `Input` and requires the `Bmson` format;
 `bmson::parse_str` is its text shortcut.
 

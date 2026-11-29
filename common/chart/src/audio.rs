@@ -26,9 +26,12 @@ crate::index_newtype! {
 ///
 /// Paths are stored as [`Arc<Path>`] so multiple slices of the same file can
 /// share the path without duplicate heap allocations.
+///
+/// In a validated [`Chart`](crate::Chart), the path is a safe relative path;
+/// [`Chart::new`](crate::Chart::new) validates it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioAsset {
-    /// File path relative to the directory containing the chart file.
+    /// Safe file path relative to the directory containing the chart file.
     pub path: Arc<Path>,
     /// Slice start offset from the beginning of the file. For BMS (no slicing)
     /// this is always [`Duration::ZERO`].

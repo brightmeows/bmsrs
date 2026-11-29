@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaLayer, BgaResourceContent, BgaResourceId, Chart, ChartData,
-    ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind, NoteRole, NoteSide, SongInfo,
-    TimingTrack, TimingTrackError,
+    ChartHints, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind, NoteRole, NoteSide,
+    SongInfo, TimingTrack, TimingTrackError,
 };
 use bmsrs_player::Player;
 
@@ -58,8 +58,12 @@ fn make_test_chart_with(extra_events: Vec<Event>) -> Chart {
         )],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
     Chart::new(
         SongInfo {
             title: "Test".into(),
@@ -449,8 +453,12 @@ fn make_chart_with_bgm() -> Chart {
             .collect(),
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
     Chart::new(
         SongInfo {
             title: "BGM Test".into(),
@@ -524,8 +532,12 @@ fn make_chart_with_bga() -> Chart {
         vec![],
     )
     .unwrap()
-    .with_judge_multiplier(Some(1.0))
-    .with_life_multiplier(Some(1.0));
+    .with_hints(ChartHints {
+        judge_multiplier: Some(1.0),
+        life_multiplier: Some(1.0),
+        ..ChartHints::default()
+    })
+    .unwrap();
     Chart::new(
         SongInfo {
             title: "BGA Test".into(),

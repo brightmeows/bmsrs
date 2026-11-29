@@ -88,6 +88,7 @@
 //! ```
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub mod audio;
@@ -191,6 +192,11 @@ pub struct SongInfo {
 }
 
 /// Chart-level metadata and resources, corresponding to BMSON v2's `ChartInfo`.
+///
+/// In a validated [`Chart`], numeric metadata is finite and every file path is
+/// a safe relative path. Processors normalize paths before construction, and
+/// [`Chart::new`] rejects absolute paths, drive prefixes, parent traversal,
+/// NUL bytes, and empty paths.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartInfo {
     /// Song subtitle (may be empty).
@@ -283,13 +289,13 @@ pub struct LifeDeltas {
     pub miss: f64,
 }
 
-/// Optional chart-level overlays applied together.
+/// Optional chart-level hints set together.
 ///
-/// Groups the fields that the BMSON processor sets as one block. The
-/// individual `ChartData::with_*` setters remain available for callers that
-/// change a single field.
+/// Groups the source hints that the BMSON processor sets as one block.
+/// [`ChartData::with_hints`] validates the block and replaces every hint at
+/// once, so a `ChartData` never carries a non-finite hint value.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ChartDataOverlays {
+pub struct ChartHints {
     /// Judgment window multiplier (`Some(1.0)` is standard).
     pub judge_multiplier: Option<f64>,
     /// Life gauge multiplier (`Some(1.0)` is standard).
@@ -326,6 +332,13 @@ pub enum ChartError {
         /// Invalid rate value.
         rate: f64,
     },
+    /// A `JudgeRank` event carries a non-finite percentage.
+    InvalidJudgeRank {
+        /// Tick where the invalid event occurs.
+        tick: u64,
+        /// Invalid percentage.
+        percent: f64,
+    },
     /// An event references an out-of-range audio asset index.
     DanglingAudioIndex {
         /// Out-of-range index value.
@@ -342,6 +355,27 @@ pub enum ChartError {
         id: BgaResourceId,
         /// BGA resource table length.
         len: usize,
+    },
+    /// A chart-level hint carries a non-finite value.
+    InvalidHint {
+        /// Hint field name, using the [`ChartHints`] spelling.
+        field: &'static str,
+        /// Invalid value.
+        value: f64,
+    },
+    /// A chart-level numeric metadata field carries a non-finite value.
+    InvalidMetadata {
+        /// Metadata field name.
+        field: &'static str,
+        /// Invalid value.
+        value: f64,
+    },
+    /// A resource path is not a safe relative path.
+    UnsafePath {
+        /// Original path.
+        path: String,
+        /// Rejection reason.
+        reason: &'static str,
     },
 }
 
@@ -361,11 +395,26 @@ impl fmt::Display for ChartError {
                     "invalid visual rate at tick {tick}: {rate} (must be finite)"
                 )
             }
+            Self::InvalidJudgeRank { tick, percent } => {
+                write!(
+                    f,
+                    "invalid JudgeRank percentage at tick {tick}: {percent} (must be finite)"
+                )
+            }
             Self::DanglingAudioIndex { index, len } => {
                 write!(f, "audio index {index} out of range (0..{len})")
             }
             Self::DanglingBgaResource { id, len } => {
                 write!(f, "bga resource id {id} out of range (0..{len})")
+            }
+            Self::InvalidHint { field, value } => {
+                write!(f, "chart hint {field} must be finite, got {value}")
+            }
+            Self::InvalidMetadata { field, value } => {
+                write!(f, "chart metadata {field} must be finite, got {value}")
+            }
+            Self::UnsafePath { path, reason } => {
+                write!(f, "unsafe resource path \"{path}\": {reason}")
             }
         }
     }
@@ -379,6 +428,89 @@ impl From<TimingTrackError> for ChartError {
     }
 }
 
+/// Error returned by [`sanitize_asset_path`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetPathError {
+    /// Original path as written.
+    pub path: String,
+    /// Rejection reason.
+    pub reason: &'static str,
+}
+
+impl fmt::Display for AssetPathError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unsafe resource path \"{}\": {}", self.path, self.reason)
+    }
+}
+
+impl std::error::Error for AssetPathError {}
+
+/// Normalize a resource path into a safe relative path.
+///
+/// Backslashes are treated as separators, empty segments and `.` are dropped,
+/// and the result is rebuilt as a portable [`PathBuf`]. Absolute paths, drive
+/// prefixes, `..` segments, NUL bytes, and paths that normalize to empty are
+/// rejected.
+///
+/// # Errors
+///
+/// Returns [`AssetPathError`] when the path is not a safe relative path.
+pub fn sanitize_asset_path(path: &Path) -> Result<PathBuf, AssetPathError> {
+    let raw = path.to_string_lossy();
+    if raw.is_empty() {
+        return Err(AssetPathError {
+            path: raw.into_owned(),
+            reason: "empty path",
+        });
+    }
+    if raw.contains('\0') {
+        return Err(AssetPathError {
+            path: raw.into_owned(),
+            reason: "NUL byte",
+        });
+    }
+
+    let normalized = raw.replace('\\', "/");
+    if normalized.starts_with('/') {
+        return Err(AssetPathError {
+            path: raw.into_owned(),
+            reason: "absolute path",
+        });
+    }
+    if normalized.as_bytes().get(1) == Some(&b':')
+        && normalized
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphabetic)
+    {
+        return Err(AssetPathError {
+            path: raw.into_owned(),
+            reason: "drive prefix",
+        });
+    }
+
+    let mut safe = PathBuf::new();
+    for segment in normalized.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                return Err(AssetPathError {
+                    path: raw.into_owned(),
+                    reason: "parent directory traversal",
+                });
+            }
+            part => safe.push(part),
+        }
+    }
+    if safe.as_os_str().is_empty() {
+        return Err(AssetPathError {
+            path: raw.into_owned(),
+            reason: "empty path",
+        });
+    }
+    Ok(safe)
+}
+
 /// Gameplay data, corresponding to BMSON v2's `ChartData`.
 ///
 /// Does not implement [`Default`]: a valid state requires a positive initial BPM
@@ -388,32 +520,16 @@ impl From<TimingTrackError> for ChartError {
 /// construction.
 ///
 /// Fields are private. A value is always produced by [`ChartData::new`] or a
-/// fallible event transformation, so the event stream is sorted and every audio
-/// reference resolves.
+/// fallible transformation, so the event stream is sorted, every audio
+/// reference resolves, and every hint is finite.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartData<T: NoteExt = (), C: CustomEvent = NoCustomEvent> {
     /// BPM in effect at tick 0.
     init_bpm: f64,
     /// Ticks per quarter note (beat resolution).
     resolution: u64,
-    /// Judgment window multiplier (`Some(1.0)` is standard); `None` means the
-    /// source did not specify it.
-    judge_multiplier: Option<f64>,
-    /// Life gauge multiplier (`Some(1.0)` is standard); `None` means the source
-    /// did not specify it.
-    life_multiplier: Option<f64>,
-    /// Chart-level long-note type hint (BMSON LN/CN). `None` means the source
-    /// did not declare it; mapping the hint to concrete judgment windows is
-    /// the caller's policy.
-    ln_type_hint: Option<LnTypeHint>,
-    /// Chart-level long-note judgment hint.
-    ln_judge_hint: LnJudgeHint,
-    /// Chart-level long-note life hint.
-    ln_life_hint: LnLifeHint,
-    /// Custom judgment-window offsets (DJ.NEXT extension; `None` for BMS).
-    judge_deltas: Option<JudgementDeltas>,
-    /// Custom life gauge deltas (DJ.NEXT extension; `None` for BMS).
-    life_deltas: Option<LifeDeltas>,
+    /// Chart-level source hints, validated as one block.
+    hints: ChartHints,
     /// All timed events, sorted ascending by tick.
     events: Vec<Event<T, C>>,
     /// Audio assets referenced by note and BGM events.
@@ -442,13 +558,7 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         let data = Self {
             init_bpm,
             resolution,
-            judge_multiplier: None,
-            life_multiplier: None,
-            ln_type_hint: None,
-            ln_judge_hint: LnJudgeHint::default(),
-            ln_life_hint: LnLifeHint::default(),
-            judge_deltas: None,
-            life_deltas: None,
+            hints: ChartHints::default(),
             events,
             audio_assets,
         };
@@ -471,43 +581,43 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
     /// Return the judgment window multiplier, if the source specified one.
     #[must_use]
     pub const fn judge_multiplier(&self) -> Option<f64> {
-        self.judge_multiplier
+        self.hints.judge_multiplier
     }
 
     /// Return the life gauge multiplier, if the source specified one.
     #[must_use]
     pub const fn life_multiplier(&self) -> Option<f64> {
-        self.life_multiplier
+        self.hints.life_multiplier
     }
 
     /// Return the chart-level long-note type hint, if the source declared it.
     #[must_use]
     pub const fn ln_type_hint(&self) -> Option<LnTypeHint> {
-        self.ln_type_hint
+        self.hints.ln_type_hint
     }
 
     /// Return the chart-level long-note judgment hint.
     #[must_use]
     pub const fn ln_judge_hint(&self) -> LnJudgeHint {
-        self.ln_judge_hint
+        self.hints.ln_judge_hint
     }
 
     /// Return the chart-level long-note life hint.
     #[must_use]
     pub const fn ln_life_hint(&self) -> LnLifeHint {
-        self.ln_life_hint
+        self.hints.ln_life_hint
     }
 
     /// Return the custom judgment-window offsets, if present.
     #[must_use]
     pub const fn judge_deltas(&self) -> Option<JudgementDeltas> {
-        self.judge_deltas
+        self.hints.judge_deltas
     }
 
     /// Return the custom life gauge deltas, if present.
     #[must_use]
     pub const fn life_deltas(&self) -> Option<LifeDeltas> {
-        self.life_deltas
+        self.hints.life_deltas
     }
 
     /// Return all timed events, sorted ascending by tick.
@@ -522,68 +632,20 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         &self.audio_assets
     }
 
-    /// Set the judgment window multiplier.
-    #[must_use]
-    pub const fn with_judge_multiplier(mut self, value: Option<f64>) -> Self {
-        self.judge_multiplier = value;
-        self
-    }
-
-    /// Set the life gauge multiplier.
-    #[must_use]
-    pub const fn with_life_multiplier(mut self, value: Option<f64>) -> Self {
-        self.life_multiplier = value;
-        self
-    }
-
-    /// Set the chart-level long-note type hint.
-    #[must_use]
-    pub const fn with_ln_type_hint(mut self, value: Option<LnTypeHint>) -> Self {
-        self.ln_type_hint = value;
-        self
-    }
-
-    /// Set the chart-level long-note judgment hint.
-    #[must_use]
-    pub const fn with_ln_judge_hint(mut self, value: LnJudgeHint) -> Self {
-        self.ln_judge_hint = value;
-        self
-    }
-
-    /// Set the chart-level long-note life hint.
-    #[must_use]
-    pub const fn with_ln_life_hint(mut self, value: LnLifeHint) -> Self {
-        self.ln_life_hint = value;
-        self
-    }
-
-    /// Set the custom judgment-window offsets.
-    #[must_use]
-    pub const fn with_judge_deltas(mut self, value: Option<JudgementDeltas>) -> Self {
-        self.judge_deltas = value;
-        self
-    }
-
-    /// Set the custom life gauge deltas.
-    #[must_use]
-    pub const fn with_life_deltas(mut self, value: Option<LifeDeltas>) -> Self {
-        self.life_deltas = value;
-        self
-    }
-
-    /// Apply a group of chart-level overlays.
+    /// Replace every chart-level hint, validating the block.
     ///
-    /// Equivalent to calling the individual `with_*` setters for every field.
-    #[must_use]
-    pub const fn with_overlays(mut self, overlays: ChartDataOverlays) -> Self {
-        self.judge_multiplier = overlays.judge_multiplier;
-        self.life_multiplier = overlays.life_multiplier;
-        self.ln_type_hint = overlays.ln_type_hint;
-        self.ln_judge_hint = overlays.ln_judge_hint;
-        self.ln_life_hint = overlays.ln_life_hint;
-        self.judge_deltas = overlays.judge_deltas;
-        self.life_deltas = overlays.life_deltas;
-        self
+    /// The hints are set once on a one-shot value. `judge_multiplier`,
+    /// `life_multiplier`, and the `life_deltas` fields must be finite; a
+    /// non-finite value returns [`ChartError::InvalidHint`] and leaves no
+    /// partially updated value behind.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChartError::InvalidHint`] when a hint value is not finite.
+    pub fn with_hints(mut self, hints: ChartHints) -> Result<Self, ChartError> {
+        Self::validate_hints(&hints)?;
+        self.hints = hints;
+        Ok(self)
     }
 
     /// Shift the whole chart forward so that the first judgeable note lands at
@@ -650,8 +712,10 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
     ///
     /// Checks:
     /// - `init_bpm` is positive and finite, and `resolution` is positive
+    /// - chart-level hints are finite
     /// - events are sorted ascending by [`Event::sort_key`]
-    /// - BPM events are positive and finite; SCROLL/SPEED rates are finite
+    /// - BPM events are positive and finite; SCROLL/SPEED rates and `JudgeRank`
+    ///   percentages are finite
     /// - reference integrity: audio indices of `Note`/`Bgm` events fall within
     ///   the audio asset table
     ///
@@ -665,6 +729,7 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         if self.resolution == 0 {
             return Err(TimingTrackError::ZeroResolution.into());
         }
+        Self::validate_hints(&self.hints)?;
 
         let len = self.audio_assets.len();
         for event in &self.events {
@@ -679,6 +744,12 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
                     return Err(ChartError::InvalidVisualRate {
                         tick: event.tick(),
                         rate: *rate,
+                    });
+                }
+                EventKind::JudgeRank { percent } if !percent.is_finite() => {
+                    return Err(ChartError::InvalidJudgeRank {
+                        tick: event.tick(),
+                        percent: *percent,
                     });
                 }
                 EventKind::Note(Note { audio, .. }) => {
@@ -698,6 +769,37 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
                     });
                 }
                 _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Validate every chart-level hint.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChartError::InvalidHint`] when a hint value is not finite.
+    fn validate_hints(hints: &ChartHints) -> Result<(), ChartError> {
+        for (field, candidate) in [
+            ("judge_multiplier", hints.judge_multiplier),
+            ("life_multiplier", hints.life_multiplier),
+        ] {
+            if let Some(value) = candidate
+                && !value.is_finite()
+            {
+                return Err(ChartError::InvalidHint { field, value });
+            }
+        }
+        if let Some(deltas) = hints.life_deltas {
+            for (field, value) in [
+                ("life_deltas.perfect", deltas.perfect),
+                ("life_deltas.great", deltas.great),
+                ("life_deltas.good", deltas.good),
+                ("life_deltas.miss", deltas.miss),
+            ] {
+                if !value.is_finite() {
+                    return Err(ChartError::InvalidHint { field, value });
+                }
             }
         }
         Ok(())
@@ -802,13 +904,7 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         let Self {
             init_bpm,
             resolution,
-            judge_multiplier,
-            life_multiplier,
-            ln_type_hint,
-            ln_judge_hint,
-            ln_life_hint,
-            judge_deltas,
-            life_deltas,
+            hints,
             events,
             audio_assets,
         } = self;
@@ -817,13 +913,7 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         let data = ChartData {
             init_bpm,
             resolution,
-            judge_multiplier,
-            life_multiplier,
-            ln_type_hint,
-            ln_judge_hint,
-            ln_life_hint,
-            judge_deltas,
-            life_deltas,
+            hints,
             events: mapped_events,
             audio_assets,
         };
@@ -854,22 +944,27 @@ pub struct Chart<T: NoteExt = (), C: CustomEvent = NoCustomEvent> {
 }
 
 impl<T: NoteExt, C: CustomEvent> Chart<T, C> {
-    /// Construct a chart and validate its BGA references.
+    /// Construct a chart and validate its metadata, resource paths, and BGA
+    /// references.
     ///
-    /// The embedded [`ChartData`] is already valid. This constructor additionally
-    /// checks that every BGA event's `resource_id` falls within
-    /// [`bga_resources`](crate::ChartInfo::bga_resources).
+    /// The embedded [`ChartData`] is already valid. This constructor
+    /// additionally checks that numeric metadata is finite, that every resource
+    /// path is a safe relative path, and that every BGA event's `resource_id`
+    /// falls within [`bga_resources`](crate::ChartInfo::bga_resources).
     ///
     /// # Errors
     ///
-    /// Returns [`ChartError`] when a BGA event references an out-of-range
-    /// resource.
+    /// Returns [`ChartError::InvalidMetadata`] for a non-finite metadata value,
+    /// [`ChartError::UnsafePath`] for an unsafe resource path, and
+    /// [`ChartError::DanglingBgaResource`] for an out-of-range BGA reference.
     pub fn new(
         song: SongInfo,
         chart: ChartInfo,
         data: ChartData<T, C>,
     ) -> Result<Self, ChartError> {
         let validated = Self { song, chart, data };
+        validated.validate_metadata()?;
+        validated.validate_paths()?;
         validated.validate_bga()?;
         Ok(validated)
     }
@@ -890,6 +985,79 @@ impl<T: NoteExt, C: CustomEvent> Chart<T, C> {
     #[must_use]
     pub const fn data(&self) -> &ChartData<T, C> {
         &self.data
+    }
+
+    /// Validate finite numeric metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChartError::InvalidMetadata`] when a metadata value is not
+    /// finite.
+    fn validate_metadata(&self) -> Result<(), ChartError> {
+        let values = [
+            (
+                "judge_rank",
+                self.chart
+                    .judge_rank
+                    .map(|specification| specification.value),
+            ),
+            ("total", self.chart.total),
+            ("total_percent", self.chart.total_percent),
+            (
+                "video.fps",
+                self.chart.video.as_ref().and_then(|video| video.fps),
+            ),
+        ];
+        for (field, candidate) in values {
+            if let Some(value) = candidate
+                && !value.is_finite()
+            {
+                return Err(ChartError::InvalidMetadata { field, value });
+            }
+        }
+        Ok(())
+    }
+
+    /// Validate every resource path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChartError::UnsafePath`] when a path is absolute, carries a
+    /// drive prefix or parent traversal, contains a NUL byte, or is empty.
+    fn validate_paths(&self) -> Result<(), ChartError> {
+        let check = |path: &Path| {
+            sanitize_asset_path(path)
+                .map(|_normalized| ())
+                .map_err(|error| ChartError::UnsafePath {
+                    path: error.path,
+                    reason: error.reason,
+                })
+        };
+
+        for asset in &self.data.audio_assets {
+            check(&asset.path)?;
+        }
+        for resource in &self.chart.bga_resources {
+            if let BgaResourceContent::File { path, .. } = resource {
+                check(path)?;
+            }
+        }
+        if let Some(video) = &self.chart.video {
+            check(&video.path)?;
+        }
+        for path in [
+            self.chart.title_image.as_deref(),
+            self.chart.back_image.as_deref(),
+            self.chart.eyecatch_image.as_deref(),
+            self.chart.banner_image.as_deref(),
+            self.chart.preview_music.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            check(Path::new(path))?;
+        }
+        Ok(())
     }
 
     /// Validate BGA resource references.

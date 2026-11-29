@@ -113,16 +113,20 @@ impl std::error::Error for Diagnostic {
 
 impl From<Diagnostic> for bmsrs_pipeline::Diagnostic {
     fn from(diagnostic: Diagnostic) -> Self {
-        let (message, code) = match diagnostic.kind {
+        let Diagnostic {
+            line,
+            range,
+            severity,
+            kind,
+        } = diagnostic;
+        let (message, code) = match kind {
             DiagnosticKind::Cst { message, code } => (message, code),
             DiagnosticKind::Tokenize(error) => (error.to_string(), DiagnosticCode::Tokenize),
             DiagnosticKind::Decode(error) => (error.to_string(), DiagnosticCode::Decode),
         };
-        Self::new(diagnostic.severity, message)
-            .with_span(SourceSpan::new(
-                diagnostic.range.start().into(),
-                diagnostic.range.end().into(),
-            ))
+        Self::new(severity, message)
+            .with_span(SourceSpan::new(range.start().into(), range.end().into()))
+            .with_line(u32::try_from(line.get()).unwrap_or(u32::MAX))
             .with_code(code)
     }
 }

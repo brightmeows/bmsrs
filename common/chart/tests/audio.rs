@@ -1,6 +1,6 @@
 #![expect(missing_docs, reason = "integration test")]
 
-use bmsrs_chart::{AudioAsset, AudioIndex, Event, EventKind};
+use bmsrs_chart::{AudioAsset, AudioIndex, Event, EventKind, sanitize_asset_path};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,4 +36,20 @@ fn bgm_event_fields() {
         matches!(ev.kind, EventKind::Bgm { audio_index } if audio_index.get() == 3),
         "expected Bgm with audio_index 3"
     );
+}
+
+#[test]
+fn sanitize_asset_path_normalizes_backslashes_and_dot_segments() {
+    let path = sanitize_asset_path(Path::new("sub\\dir\\.\\kick.wav")).expect("safe path");
+    assert_eq!(path, Path::new("sub/dir/kick.wav"));
+}
+
+#[test]
+fn sanitize_asset_path_rejects_unsafe_forms() {
+    assert!(sanitize_asset_path(Path::new("")).is_err());
+    assert!(sanitize_asset_path(Path::new("/absolute.wav")).is_err());
+    assert!(sanitize_asset_path(Path::new("C:\\music\\kick.wav")).is_err());
+    assert!(sanitize_asset_path(Path::new("../outside.wav")).is_err());
+    assert!(sanitize_asset_path(Path::new("sub/../../outside.wav")).is_err());
+    assert!(sanitize_asset_path(Path::new("bad\0name.wav")).is_err());
 }
