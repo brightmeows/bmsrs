@@ -25,14 +25,14 @@ impl SourceFile {
 
     /// Parse from a lossless document.
     #[must_use]
-    pub fn parse_document(document: &bmsrs_bms_source::Document) -> SyntaxParse {
+    pub fn parse_document(document: &bmsrs_source::Document) -> SyntaxParse {
         Self::parse(&document.to_text())
     }
 
     /// Parse from a lossless document with options.
     #[must_use]
     pub fn parse_document_with(
-        document: &bmsrs_bms_source::Document,
+        document: &bmsrs_source::Document,
         options: &SyntaxOptions,
     ) -> SyntaxParse {
         Self::parse_with(&document.to_text(), options)

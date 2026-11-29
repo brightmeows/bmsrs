@@ -1,6 +1,6 @@
 //! Byte-fidelity roundtrip tests.
 
-use bmsrs_bms_source::Document;
+use bmsrs_source::Document;
 use proptest::prelude::*;
 
 /// Encode test text with the given encoding.

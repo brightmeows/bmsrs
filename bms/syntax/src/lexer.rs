@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use bmsrs_bms_source::ScanState;
+use bmsrs_source::ScanState;
 
 use crate::{SyntaxKind, SyntaxOptions};
 

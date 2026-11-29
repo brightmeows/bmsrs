@@ -4,10 +4,11 @@
 
 A Rust workspace for parsing, converting, and simulating playback of BMS and
 BMSON charts. Two domain pipelines (`bms/`, `bmson/`) converge on `common/`:
-`bmsrs-chart` is the intermediate representation, `bmsrs-player` queries it, and
-`bmsrs-pipeline` holds the shared vocabulary. The root crate is a re-export
-facade. `README.md` carries the crate table and the pipeline, and each
-crate's crate-level doc states its role.
+`bmsrs-source` is the format-neutral text layer both pipelines read through,
+`bmsrs-chart` is the intermediate representation, `bmsrs-player` queries it,
+and `bmsrs-pipeline` holds the shared vocabulary. The root crate is a
+re-export facade. `README.md` carries the crate table and the pipeline, and
+each crate's crate-level doc states its role.
 
 > **Release status**: `0.0.3` is released; the project is pre-1.0. All public
 > interfaces may change at any time and semver compatibility does not apply.

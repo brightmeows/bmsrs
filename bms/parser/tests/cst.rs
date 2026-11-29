@@ -45,7 +45,7 @@ fn tokenize_lines_returns_typed_message() {
 
 #[test]
 fn from_document_collects_unselected_branch_warning() {
-    let document = bmsrs_bms_source::Document::from_text(
+    let document = bmsrs_source::Document::from_text(
         "#RANDOM 2\n#IF 1\n#BPM 120\n#ENDIF\n#IF 2\n#BPM abc\n#ENDIF\n#ENDRANDOM\n",
     );
     let result = BmsParser::parse_document(&document, &mut |_| 1).unwrap();
@@ -58,7 +58,7 @@ fn from_document_collects_unselected_branch_warning() {
 
 #[test]
 fn from_document_fail_fast_returns_unselected_branch_warning() {
-    let document = bmsrs_bms_source::Document::from_text(
+    let document = bmsrs_source::Document::from_text(
         "#RANDOM 2\n#IF 1\n#BPM 120\n#ENDIF\n#IF 2\n#BPM abc\n#ENDIF\n#ENDRANDOM\n",
     );
     let options = bmsrs_bms_parser::ParseOptions {
@@ -74,7 +74,7 @@ fn from_document_fail_fast_returns_unselected_branch_warning() {
 
 #[test]
 fn from_document_accepts_custom_header_prefix() {
-    let document = bmsrs_bms_source::Document::from_text("@TITLE A\n");
+    let document = bmsrs_source::Document::from_text("@TITLE A\n");
     let options = bmsrs_bms_parser::ParseOptions {
         syntax: bmsrs_bms_parser::SyntaxOptions {
             header_prefixes: vec!['@'],

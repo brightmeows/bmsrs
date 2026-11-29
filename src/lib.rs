@@ -35,7 +35,8 @@ mod input;
 pub mod bms {
     // Layer crates live under `raw`; the curated path keeps only the entry
     // points and facade-owned types.
-    use crate::raw::bms::{model, parser, processor, source, syntax, writer};
+    use crate::raw::bms::{model, parser, processor, syntax, writer};
+    use crate::raw::source;
     use parser::{Diagnostic as ParseDiagnostic, DiagnosticKind as ParseDiagnosticKind};
 
     pub use bmsrs_pipeline::{Diagnostic, DiagnosticCode, Outcome, Severity, SourceSpan};
@@ -341,10 +342,10 @@ pub mod bmson {
     use crate::raw::bmson::{model, processor};
 
     pub use crate::input::Input;
-    pub use bmsrs_bms_source::TextDecodeError;
     pub use bmsrs_pipeline::{
         Diagnostic, DiagnosticCode, Outcome, Severity, SourceFormat, SourceSpan,
     };
+    pub use bmsrs_source::TextDecodeError;
     pub use model::{Bmson, BmsonError, DetectedVersion, UpgradeError};
     pub use processor::layout::{Beat, GenericLayout, Layout};
     pub use processor::{BmsonKaleid, BmsonNoteExt, ProcessError, Processed};
@@ -362,7 +363,7 @@ pub mod bmson {
     /// [`SourceFormat::Bmson`], and a path must end in `.bmson` or `.json`.
     /// Any other format fails with [`ParseError::Format`] before reading.
     /// The bytes are decoded as UTF-8 through the lossless
-    /// [`Document`](bmsrs_bms_source::Document), which strips a UTF-8 BOM.
+    /// [`Document`](bmsrs_source::Document), which strips a UTF-8 BOM.
     ///
     /// # Errors
     ///
@@ -380,7 +381,7 @@ pub mod bmson {
         // strictness of the former from_utf8 step instead of letting the
         // detector claim another encoding for invalid bytes.
         let document = source
-            .with_encoding(bmsrs_bms_source::SourceEncoding::UTF8)
+            .with_encoding(bmsrs_source::SourceEncoding::UTF8)
             .into_document()?;
         parse_str(&document.try_to_text()?)
     }
@@ -460,7 +461,7 @@ pub mod bmson {
         },
         /// The input is not UTF-8 text.
         #[error("BMSON input cannot be decoded: {0}")]
-        Decode(#[from] bmsrs_bms_source::TextDecodeError),
+        Decode(#[from] bmsrs_source::TextDecodeError),
         /// Version detection, JSON parsing, or schema conversion error.
         #[error("BMSON parse error: {0}")]
         Version(#[from] model::BmsonError),
@@ -492,15 +493,15 @@ pub mod player {
 /// [`pipeline::Diagnostic`].
 ///
 /// The modules mirror the workspace directory tree: `raw::bms::*` maps to
-/// `bms/` and `raw::bmson::*` to `bmson/`.
+/// `bms/`, `raw::bmson::*` to `bmson/`, and `raw::source` to `common/source`.
 pub mod raw {
+    /// Format-neutral source-text layer: bytes, encoding, lines.
+    pub mod source {
+        pub use bmsrs_source::*;
+    }
+
     /// The BMS pipeline crates, one module per crate under `bms/`.
     pub mod bms {
-        /// BMS source-text layer.
-        pub mod source {
-            pub use bmsrs_bms_source::*;
-        }
-
         /// BMS syntax layer.
         pub mod syntax {
             pub use bmsrs_bms_syntax::*;
