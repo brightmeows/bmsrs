@@ -160,7 +160,6 @@ version = "0.0.3"
 dependencies = [
  "bmsrs-bms-source",
  "bmsrs-pipeline",
- "criterion",
  "insta",
  "proptest",
  "rowan",

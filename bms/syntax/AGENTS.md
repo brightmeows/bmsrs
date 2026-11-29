@@ -42,9 +42,6 @@ SourceFile
 
 ## API notes
 
-- `IncrementalParser` reuses the green tree for single-line content edits,
-  re-lexes only the changed line, and falls back to a full parse for
-  control-flow or structural edits
 - `replay_lines` is strict: drift in block count, kind, or declared
   bound fails with `BranchMismatch`; `#SETRANDOM` / `#SETSWITCH` values are
   taken from the current file, not the recording
@@ -64,9 +61,7 @@ SourceFile
 
 ## Tests
 
-Completion: `cargo test -p bmsrs-bms-syntax` green; the incremental benchmark
-(`--bench incremental -- --quick`) compares single-line edits against a full
-parse.
+Completion: `cargo test -p bmsrs-bms-syntax` green.
 
 ## Always / Ask / Never
 

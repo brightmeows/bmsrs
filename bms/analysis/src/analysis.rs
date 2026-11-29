@@ -2,9 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use bmsrs_bms_syntax::{
-    IncrementalParser, SourceFile, SyntaxLine, SyntaxLineKind, SyntaxOptions, SyntaxParse,
-};
+use bmsrs_bms_syntax::{SourceFile, SyntaxLine, SyntaxLineKind, SyntaxOptions, SyntaxParse};
 use bmsrs_bms_values::{
     BmsChannel, BmsHeader, BmsHeaderConditional, BmsHeaderGameplay, BmsMessage, BodyCells,
 };
@@ -17,8 +15,10 @@ use crate::index::{SymbolDefinition, SymbolId, SymbolIndex, SymbolKind, SymbolRe
 /// Result of one analysis.
 #[derive(Debug, Clone)]
 pub struct Analysis {
-    /// Incremental syntax state.
-    syntax: IncrementalParser,
+    /// Analyzed source text.
+    text: String,
+    /// Parsed CST for the current text.
+    parse: SyntaxParse,
     /// Diagnostic list.
     diagnostics: Vec<Diagnostic>,
     /// Symbol index.
@@ -35,10 +35,11 @@ impl Analysis {
     /// Analyze BMS text with syntax options.
     #[must_use]
     pub fn from_text_with(text: &str, options: &SyntaxOptions) -> Self {
-        let syntax = IncrementalParser::new(text, options.clone());
-        let (diagnostics, index) = analyze(syntax.parse(), options);
+        let parse = SourceFile::parse_with(text, options);
+        let (diagnostics, index) = analyze(&parse, options);
         Self {
-            syntax,
+            text: text.to_owned(),
+            parse,
             diagnostics,
             index,
         }
@@ -47,52 +48,19 @@ impl Analysis {
     /// Return the analyzed source text.
     #[must_use]
     pub fn text(&self) -> &str {
-        self.syntax.text()
-    }
-
-    /// Replace the source text and refresh diagnostics and the symbol index.
-    pub fn update(&mut self, text: &str) {
-        if text == self.syntax.text() {
-            return;
-        }
-        let old_text = self.syntax.text().to_owned();
-        let changed_line = single_line_change(&old_text, text);
-        self.syntax.update(text);
-
-        if let Some(line) = changed_line {
-            let options = self.syntax.options().clone();
-            let source = self.syntax.parse().source_file();
-            let line_starts = source
-                .lines()
-                .map(|source_line| source_line.range().start())
-                .collect();
-            self.index.remove_line(line);
-            self.index.set_line_starts(line_starts);
-            collect_line_at(
-                &source,
-                line,
-                &options.header_prefixes,
-                &mut self.index,
-                &mut self.diagnostics,
-            );
-            self.diagnostics = diagnostics_from(self.syntax.parse(), &options, &self.index);
-        } else {
-            let (diagnostics, index) = analyze(self.syntax.parse(), self.syntax.options());
-            self.diagnostics = diagnostics;
-            self.index = index;
-        }
+        &self.text
     }
 
     /// Return the document root node.
     #[must_use]
     pub fn source_file(&self) -> SourceFile {
-        self.syntax.parse().source_file()
+        self.parse.source_file()
     }
 
     /// Return a fresh red root node.
     #[must_use]
     pub fn syntax(&self) -> bmsrs_bms_syntax::SyntaxNode {
-        self.syntax.parse().syntax()
+        self.parse.syntax()
     }
 
     /// Return the diagnostics.
@@ -366,23 +334,6 @@ fn collect_line(
         SyntaxLineKind::Message => collect_message(line_number, line, index, diagnostics),
         _ => {}
     }
-}
-
-/// Collect one line by index.
-fn collect_line_at(
-    source: &SourceFile,
-    line_index: u32,
-    prefixes: &[char],
-    index: &mut SymbolIndex,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let Some(index_in_file) = usize::try_from(line_index).ok() else {
-        return;
-    };
-    let Some(line) = source.lines().nth(index_in_file) else {
-        return;
-    };
-    collect_line(index_in_file, &line, prefixes, index, diagnostics);
 }
 
 /// Process a header line.
@@ -702,70 +653,4 @@ fn add_missing_reference_diagnostics(index: &SymbolIndex, diagnostics: &mut Vec<
             ));
         }
     }
-}
-
-/// Return the changed line number when the edit is confined to one line.
-fn single_line_change(old: &str, new: &str) -> Option<u32> {
-    if old.lines().count() != new.lines().count() {
-        return None;
-    }
-    let prefix = old
-        .bytes()
-        .zip(new.bytes())
-        .take_while(|(left, right)| left == right)
-        .count();
-    let max_suffix = old.len().min(new.len()).saturating_sub(prefix);
-    let suffix = old
-        .bytes()
-        .rev()
-        .zip(new.bytes().rev())
-        .take(max_suffix)
-        .take_while(|(left, right)| left == right)
-        .count();
-    let old_changed_end = old.len().saturating_sub(suffix);
-    let new_changed_end = new.len().saturating_sub(suffix);
-    let old_changed = old.get(prefix..old_changed_end)?;
-    let new_changed = new.get(prefix..new_changed_end)?;
-    if old_changed.contains('\n') || new_changed.contains('\n') {
-        return None;
-    }
-    let line = old
-        .get(..prefix)?
-        .bytes()
-        .filter(|byte| *byte == b'\n')
-        .count();
-    u32::try_from(line).ok()
-}
-
-/// Build diagnostics from a parse result and an already-built index.
-fn diagnostics_from(
-    parse: &SyntaxParse,
-    options: &SyntaxOptions,
-    index: &SymbolIndex,
-) -> Vec<Diagnostic> {
-    let source = parse.source_file();
-    let mut diagnostics: Vec<_> = parse
-        .errors()
-        .iter()
-        .map(|error| {
-            Diagnostic::new(
-                error.range(),
-                error.severity(),
-                error.message(),
-                Some(error.code()),
-            )
-        })
-        .collect();
-    let mut scratch = SymbolIndex::default();
-    collect_lines(
-        &source,
-        &options.header_prefixes,
-        &mut scratch,
-        &mut diagnostics,
-    );
-    check_conditional(&source, &options.header_prefixes, &mut diagnostics);
-    add_duplicate_diagnostics(index, &mut diagnostics);
-    add_missing_reference_diagnostics(index, &mut diagnostics);
-    diagnostics.sort_by_key(|diagnostic| (diagnostic.range().start(), diagnostic.range().end()));
-    diagnostics
 }

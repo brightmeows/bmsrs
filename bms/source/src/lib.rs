@@ -3,12 +3,12 @@
 //! This crate handles only the "bytes to lines" part and does not parse BMS
 //! syntax:
 //!
-//! - **Byte fidelity**: it retains the raw bytes and encoding. Unedited lines
-//!   are sliced verbatim when written back, without decoding or re-encoding.
+//! - **Byte fidelity**: it retains the raw bytes and encoding, and returns them
+//!   verbatim without decoding or re-encoding.
 //! - **Line structure**: it splits the file into lines and records each line's
-//!   byte range, terminator, content span, and whitespace/comment trivia.
-//! - **Editing and write-back**: replace, insert, and delete by line;
-//!   [`Document::render`] emits a new byte sequence that includes unedited lines.
+//!   byte range, terminator, and whitespace/comment classification.
+//! - **Read-only render**: [`Document::render`] returns the original byte
+//!   sequence, including the BOM and every terminator.
 //!
 //! Header commands, channel lines, and the structure of `#RANDOM` / `#SWITCH`
 //! are handled by the CST in `bmsrs-bms-syntax`. This layer only classifies a
@@ -22,11 +22,9 @@
 //! <prefix trivia><content span><suffix trivia><line terminator>
 //! ```
 //!
-//! The content span is the first contiguous non-trivia region; the prefix and
+//! The content is the first contiguous non-trivia region; the prefix and
 //! suffix contain indentation, inline comments, and remnants of multi-line
-//! block comments. Structured edits replace only the content span, while the
-//! prefix and suffix are spliced from the raw bytes, so comments and
-//! indentation in edited lines are never re-encoded.
+//! block comments. The document records the ranges but never rewrites them.
 //!
 //! # Encoding
 //!
@@ -43,8 +41,6 @@ mod line;
 mod source;
 
 pub use classify::{ScanState, Scanned, UnitWidth};
-pub use document::{Document, DocumentOptions, EditError, TextDecodeError};
-pub use encoding::{
-    DetectedEncoding, DetectionMethod, SourceEncoding, UnmappableCharacter, UnsupportedEncoding,
-};
+pub use document::{Document, TextDecodeError};
+pub use encoding::{DetectedEncoding, DetectionMethod, SourceEncoding, UnsupportedEncoding};
 pub use line::{Line, LineEnding, LineError, LineKind};

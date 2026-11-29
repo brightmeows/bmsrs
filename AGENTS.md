@@ -114,7 +114,7 @@ Pick the construction shape by what varies, not by habit:
 |-------------|-------|---------|
 | Required inputs only | constructor | `Chart::new`, `TimingTrack::new` |
 | Optional overlays on a one-shot value | consuming `with_*` setter | `Diagnostic::new(..).with_span(..)` |
-| Configuration reused across calls | options struct with public fields | `ParseOptions`, `DocumentOptions` |
+| Configuration reused across calls | options struct with public fields | `ParseOptions` |
 | Mutually exclusive input kinds | closed sum type with constructors | `Input::text` / `Input::bytes` / `Input::file` |
 | A stage the caller must not skip | consuming finalizer | `MessagesBuilder::finish` |
 | Optional hints that repeat as a set | hints struct plus fallible consuming `with_hints` | `ChartHints` / `ChartData::with_hints` |

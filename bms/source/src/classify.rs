@@ -185,22 +185,6 @@ pub fn classify_line(body: &[u8], scanned: &Scanned, encoding: SourceEncoding) -
     LineKind::Text
 }
 
-/// Classify UTF-8 text (used for new lines created by edits).
-pub fn classify_str(text: &str, scanned: &Scanned) -> LineKind {
-    let Some(content) = &scanned.content else {
-        return if text.trim().is_empty() {
-            LineKind::Blank
-        } else {
-            LineKind::Comment
-        };
-    };
-    if text.get(content.clone()).is_none() {
-        return LineKind::Text;
-    }
-
-    LineKind::Text
-}
-
 /// Iterator over raw bytes or UTF-16 code units.
 struct Units<'a> {
     /// Line bytes.

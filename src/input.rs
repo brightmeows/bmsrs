@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use bmsrs_bms_source::{Document, DocumentOptions, SourceEncoding};
+use bmsrs_bms_source::{Document, SourceEncoding};
 use bmsrs_pipeline::SourceFormat;
 
 /// Where a chart comes from.
@@ -108,13 +108,11 @@ impl<'a> Input<'a> {
 
     /// Load the input into a lossless document.
     pub(crate) fn into_document(self) -> std::io::Result<Document> {
-        let options = DocumentOptions {
-            encoding: self.encoding,
-        };
+        let encoding = self.encoding;
         Ok(match self.source {
             Source::Text { text, .. } => Document::from_text(text),
-            Source::Bytes { bytes, .. } => Document::from_bytes_with(bytes.into_owned(), &options),
-            Source::File { path } => Document::from_bytes_with(std::fs::read(path)?, &options),
+            Source::Bytes { bytes, .. } => Document::from_bytes_with(bytes.into_owned(), encoding),
+            Source::File { path } => Document::from_bytes_with(std::fs::read(path)?, encoding),
         })
     }
 }
