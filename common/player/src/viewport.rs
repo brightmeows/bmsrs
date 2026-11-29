@@ -21,7 +21,7 @@ pub struct VisibleNote<'a, T: NoteExt, C: CustomEvent> {
     /// Scroll distance from the judgment line, in beats.
     pub scroll_position: f64,
     /// Normalized progress from the judgment line (`0.0`) to the lane top
-    /// (`1.0`).
+    /// (`1.0`). A collapsed viewport reports `0.0`.
     pub progress: f64,
 }
 
@@ -157,7 +157,7 @@ impl Viewport {
             Some(VisibleNote {
                 note,
                 scroll_position: delta,
-                progress: delta / max_delta,
+                progress: normalized_progress(delta, max_delta),
             })
         })
     }
@@ -267,7 +267,7 @@ impl Viewport {
             Some(VisibleLine {
                 event,
                 scroll_position: position,
-                progress: position / max_delta,
+                progress: normalized_progress(position, max_delta),
             })
         })
     }
@@ -312,12 +312,12 @@ const fn tick_to_f64(tick: u64) -> f64 {
 fn delta_bounds(range: &impl RangeBounds<f64>) -> (f64, f64) {
     let lo = match range.start_bound() {
         Bound::Included(v) => *v,
-        Bound::Excluded(v) => f64::from_bits(v.to_bits().wrapping_add(1)),
+        Bound::Excluded(v) => v.next_up(),
         Bound::Unbounded => f64::NEG_INFINITY,
     };
     let hi = match range.end_bound() {
         Bound::Included(v) => *v,
-        Bound::Excluded(v) => f64::from_bits(v.to_bits().wrapping_sub(1)),
+        Bound::Excluded(v) => v.next_down(),
         Bound::Unbounded => f64::INFINITY,
     };
     (lo, hi)
@@ -326,6 +326,15 @@ fn delta_bounds(range: &impl RangeBounds<f64>) -> (f64, f64) {
 /// Return whether `delta` is inside the inclusive `(lo, hi)` bounds.
 fn contains_delta(lo: f64, hi: f64, delta: f64) -> bool {
     delta >= lo && delta <= hi
+}
+
+/// Normalize a delta against the viewport height, guarding the collapsed case.
+fn normalized_progress(delta: f64, max_delta: f64) -> f64 {
+    if max_delta > 0.0 {
+        delta / max_delta
+    } else {
+        0.0
+    }
 }
 
 #[cfg(test)]
@@ -525,6 +534,24 @@ mod tests {
         // the lane, so the top is exactly 4 beats.
         let top = viewport.max_scroll_delta_at(&player, Duration::ZERO);
         assert!((top - 4.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn exclusive_negative_bounds_move_inward() {
+        let (lo, hi) = delta_bounds(&(Bound::Excluded(-1.0), Bound::Excluded(-0.5)));
+        assert!(lo > -1.0, "lower exclusive bound must move up, got {lo}");
+        assert!(hi < -0.5, "upper exclusive bound must move down, got {hi}");
+    }
+
+    #[test]
+    fn collapsed_viewport_keeps_progress_finite() {
+        let player = Player::new(chart(vec![Event::bar(0), note(240)]));
+        let viewport = Viewport::new(1.0, 0.0);
+        let visible: Vec<_> = viewport
+            .visible_notes_in(&player, Duration::ZERO, ..)
+            .collect();
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].progress, 0.0);
     }
 
     #[test]
