@@ -47,6 +47,10 @@ Chinese default. Mark breaking changes with `!` and add a
 changelog entry. Pull request titles use the same format: the repository
 merges with merge commits whose subject is the PR title followed by `(#N)`,
 so a free-form title lands on `main` verbatim.
+After `gh stack submit`, verify every generated title with `gh stack view`:
+with `--auto`, a branch with multiple commits falls back to the branch name.
+Fix it with
+`gh pr edit <n> --title "<type>(<scope>)!: <subject>"`.
 
 ### Worktree directory
 
