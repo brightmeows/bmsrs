@@ -705,3 +705,141 @@ fn player_debug_reports_time_and_counts() {
     assert!(rendered.contains("notes: "));
     assert!(rendered.contains("events: "));
 }
+
+/// Build a chart from raw events for scroll-domain tests.
+#[expect(clippy::unwrap_used, reason = "test fixture construction")]
+fn scroll_chart(events: Vec<Event>) -> Chart {
+    let data = ChartData::new(120.0, 240, events, vec![]).unwrap();
+    Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap()
+}
+
+const fn note_at(tick: u64) -> Event {
+    Event::new(
+        tick,
+        EventKind::Note(Note {
+            side: NoteSide::P1,
+            lane: key(1),
+            kind: NoteKind::Normal,
+            role: NoteRole::Normal,
+            audio: NoteAudio::none(),
+            ext: (),
+        }),
+    )
+}
+
+const fn long_note_at(tick: u64, duration: u64) -> Event {
+    Event::new(
+        tick,
+        EventKind::Note(Note {
+            side: NoteSide::P1,
+            lane: key(1),
+            kind: NoteKind::Long { duration },
+            role: NoteRole::Normal,
+            audio: NoteAudio::none(),
+            ext: (),
+        }),
+    )
+}
+
+#[test]
+fn player_scroll_delta_freezes_during_stop() {
+    // The cursor reaches tick 240 at 0.5 s and freezes there for the 500 ms
+    // STOP, so the note delta and the long-note body deltas are identical at
+    // the start, middle, and end of the pause.
+    let player = Player::new(scroll_chart(vec![
+        Event::bar(240),
+        note_at(300),
+        long_note_at(200, 200),
+        Event::stop(240, Duration::from_millis(500)),
+    ]));
+    let deltas = |time: Duration| {
+        let cursor = player.duration_to_tick_f64(time);
+        (
+            player.scroll_delta(cursor, 300.0),
+            player.scroll_delta(cursor, 200.0),
+            player.scroll_delta(cursor, 400.0),
+        )
+    };
+    let at_start = deltas(Duration::from_millis(500));
+    let at_middle = deltas(Duration::from_millis(600));
+    let at_end = deltas(Duration::from_millis(999));
+    assert_eq!(at_start, at_middle);
+    assert_eq!(at_middle, at_end);
+    assert!((at_middle.0 - 0.25).abs() < 1e-9, "{at_middle:?}");
+    assert!(
+        at_middle.1 < 0.0 && at_middle.2 > 0.0,
+        "the body straddles the frozen cursor: {at_middle:?}"
+    );
+}
+
+#[test]
+fn player_spacing_at_time_interpolates_between_keyframes() {
+    // SPEED keyframes at (0 s, 1.0) and (1.0 s, 2.0): halfway through the
+    // interval the spacing is the midpoint, and after the last keyframe it
+    // holds.
+    let player = Player::new(scroll_chart(vec![
+        Event::speed(0, 1.0),
+        Event::speed(480, 2.0),
+        note_at(480),
+    ]));
+    assert_eq!(player.spacing_at_time(Duration::ZERO), 1.0);
+    let middle = player.spacing_at_time(Duration::from_secs_f64(0.5));
+    assert!((middle - 1.5).abs() < 1e-9, "{middle}");
+    let after = player.spacing_at_time(Duration::from_secs(3));
+    assert!((after - 2.0).abs() < 1e-9, "{after}");
+}
+
+#[test]
+fn player_scroll_delta_is_signed_in_reverse_section() {
+    // The rate flips to -0.5 at tick 480. Positions: bar 0 is 0, note 240 is
+    // 1, bar 480 is 2, note 720 is 1.5, bar and note 960 are 1. At T(700)
+    // the cursor sits at 2 - 0.5 * 220/240, so every note and the outer bars
+    // are below the line and only bar 480 is above it.
+    let player = Player::new(scroll_chart(vec![
+        Event::bar(0),
+        Event::scroll(480, -0.5),
+        note_at(240),
+        Event::bar(480),
+        note_at(720),
+        Event::bar(960),
+        note_at(960),
+    ]));
+    let time = Duration::from_secs_f64(700.0 / 480.0);
+    let cursor = player.scroll_position_at_f64(player.duration_to_tick_f64(time));
+    let note_deltas: Vec<f64> = [240, 720, 960]
+        .iter()
+        .map(|tick| player.scroll_position_at(*tick) - cursor)
+        .collect();
+    assert!(
+        note_deltas.iter().all(|delta| *delta < 0.0),
+        "{note_deltas:?}"
+    );
+    let bar_deltas: Vec<f64> = player
+        .events_in_range(..)
+        .iter()
+        .filter(|event| matches!(event.kind, EventKind::Bar))
+        .map(|event| player.scroll_position_at(event.tick()) - cursor)
+        .collect();
+    assert_eq!(bar_deltas.iter().filter(|delta| **delta < 0.0).count(), 2);
+    assert_eq!(bar_deltas.iter().filter(|delta| **delta > 0.0).count(), 1);
+}
+
+#[test]
+fn player_long_note_body_crosses_line_in_reverse_section() {
+    // Long note [480, 960] under rate -1.0 from tick 480: the start sits at
+    // position 2 and the end at 0. At tick 600 the cursor is at 1.5, so the
+    // body runs from +0.5 down to -1.5 across the judgment line.
+    let player = Player::new(scroll_chart(vec![
+        Event::bar(0),
+        Event::scroll(480, -1.0),
+        long_note_at(480, 480),
+    ]));
+    let cursor = player.duration_to_tick_f64(Duration::from_secs_f64(1.25));
+    let [pair] = player.long_notes() else {
+        panic!("one long-note pair");
+    };
+    assert_eq!((pair.start_tick, pair.end_tick), (480, 960));
+    let start = player.scroll_delta(cursor, 480.0);
+    let end = player.scroll_delta(cursor, 960.0);
+    assert!(start > 0.0 && end < 0.0, "start {start}, end {end}");
+}
