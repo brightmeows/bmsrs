@@ -8,8 +8,7 @@
 //! - **LR2** draws from `DxLib`'s MT19937, whose seeding differs from the
 //!   standard `init_genrand`: `srandMT` fills the state through a 69069 LCG
 //!   taking the high 16 bits of each step. [`Lr2Mt19937`] reproduces the
-//!   stream, the `GetRand` scaling, and the lane shuffle that LR2 applies to
-//!   RANDOM options.
+//!   stream and the `GetRand` scaling.
 //!
 //! Both engines implement [`ControlFlowRng`], the draw interface accepted by
 //! [`SourceFile::select_lines`](crate::SourceFile::select_lines). Because the
@@ -133,24 +132,6 @@ impl Lr2Mt19937 {
         let range = u64::try_from(max.saturating_add(1)).unwrap_or(0);
         i64::try_from((u128::from(value) * u128::from(range)) >> 32).unwrap_or(0)
     }
-
-    /// Build LR2's RANDOM lane table for `keys` keys.
-    ///
-    /// `table[original]` is the destination key, both one-based; `table[0]` is
-    /// always 0. LR2 walks `c = 1..keys` and swaps `c` with
-    /// `c + GetRand(keys - c)`. Scratch is never shuffled: LR2 rankings do not
-    /// record that choice.
-    #[must_use]
-    pub fn shuffle_key_table(&mut self, keys: usize) -> Vec<usize> {
-        let mut table: Vec<usize> = (0..=keys).collect();
-        for c in 1..keys {
-            let span = i64::try_from(keys - c).unwrap_or(i64::MAX);
-            let offset = usize::try_from(self.get_rand(span)).unwrap_or(0);
-            let a = c + offset;
-            table.swap(c, a);
-        }
-        table
-    }
 }
 
 impl ControlFlowRng for Lr2Mt19937 {
@@ -193,12 +174,6 @@ mod tests {
         // One word was consumed, so the two states line up after one step.
         assert_ne!(probe.next_u32(), 0);
         assert_eq!(generator.next_u32(), probe.next_u32());
-    }
-
-    #[test]
-    fn lr2_shuffle_matches_the_recorded_lane_table() {
-        let mut generator = Lr2Mt19937::new(2179);
-        assert_eq!(generator.shuffle_key_table(7), [0, 1, 5, 2, 6, 3, 7, 4]);
     }
 
     #[test]
