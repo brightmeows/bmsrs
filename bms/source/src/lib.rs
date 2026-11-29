@@ -40,7 +40,7 @@ mod encoding;
 mod line;
 mod source;
 
-pub use classify::{ScanState, Scanned, UnitWidth};
+pub use classify::{ScanState, Scanned};
 pub use document::{Document, TextDecodeError};
 pub use encoding::{DetectedEncoding, DetectionMethod, SourceEncoding, UnsupportedEncoding};
 pub use line::{Line, LineEnding, LineError, LineKind};
