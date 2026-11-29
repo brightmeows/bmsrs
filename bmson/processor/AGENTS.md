@@ -56,7 +56,7 @@ feature is missing by accident.
 
 | Item | Status | Reassess when |
 |------|--------|---------------|
-| KaleidBeat free zones | `free_zone_channels` is typed into `BmsonKaleid` and exposed through `Processed`; free-zone judgment semantics stay in the player | a player needs a shared free-zone evaluation model |
+| KaleidBeat free zones | `free_zone_channels` is typed into `BmsonKaleid` and exposed through `Processed`; free-zone judgment semantics stay in the consumer's player | a player needs a shared free-zone evaluation model |
 | BMSON MSS | `Long + Release` is exposed as a descriptive note point; there is no dedicated MSS judgment state | a player implements MSS scoring or input |
 | Layer-event `condition` / `interval` / `id_set` | clip selection conditions are not modeled; `bga_sequence` clips and clip references (poor/layer) are modeled, so poor animations still play the referenced clip | an imported chart needs condition-driven clip selection |
 
@@ -64,4 +64,4 @@ feature is missing by accident.
 
 | Case | bmsrs default | Other engine | Where |
 |------|---------------|--------------|-------|
-| `info.total` | `ChartInfo.total` carries `GaugeTotal::PercentOfDefault`; the concrete gauge total is left to the caller | bmz-player converts it to a concrete gauge total against beatoraja's note-count formula | `GaugeTotal` |
+| `info.total` | `ChartInfo.total` carries `GaugeTotal::PercentOfDefault`; no note-count formula is applied, and the concrete gauge total is left to the caller | bmz-player converts it to a concrete gauge total against beatoraja's note-count formula | `GaugeTotal` |

@@ -888,8 +888,8 @@ fn build_chart_info(
         judge_rank: Some(JudgeRank::BmsonMultiplier(
             bmson.chart_data.judge_multiplier,
         )),
-        // BMSON carries no concrete #TOTAL: `info.total` is a percentage of
-        // the engine's default gauge total, kept uninterpreted here.
+        // BMSON carries no concrete gauge total: `life_multiplier` is a relative
+        // multiplier, stored as a percentage and left for the caller to resolve.
         total: Some(GaugeTotal::PercentOfDefault(
             bmson.chart_data.life_multiplier * 100.0,
         )),

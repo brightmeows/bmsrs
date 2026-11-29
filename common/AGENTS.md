@@ -24,7 +24,7 @@ Three crates: `bmsrs-chart` (the `Chart<T>` central IR), `bmsrs-player`
 | Principle | Meaning |
 |-----------|---------|
 | Dependency direction | the graph flows from format domains into common; domain crates never appear in common regular dependencies, external dependencies follow normal review |
-| No side effects | no I/O, rendering, judging, or scoring; pure data and queries |
+| No side effects | no I/O, rendering, judging, scoring, gauge computation, or TOTAL resolution; pure data and queries |
 | Do not store mode information | `Chart` does not store a mode family; notes already carry `(NoteSide, Lane)` |
 
 ## Cross-format exemptions

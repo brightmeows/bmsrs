@@ -169,12 +169,17 @@ pub enum JudgeRank {
     BmsonMultiplier(f64),
 }
 
-/// Chart-level gauge total, carrying the source value and its unit.
+/// Chart-level gauge total source value, carrying its unit.
+///
+/// This type does not resolve a concrete gauge. BMS `#TOTAL` is passed through
+/// as written; BMSON `life_multiplier` is stored as a relative percentage. The
+/// consumer chooses the gauge type, note-count formula, missing-value fallback,
+/// and clamping.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GaugeTotal {
-    /// Concrete `#TOTAL` value (BMS).
+    /// BMS `#TOTAL` value as written; no fallback formula is applied.
     Concrete(f64),
-    /// BMSON `info.total` as a percentage of the engine's default gauge.
+    /// BMSON `life_multiplier` converted to a percentage of the default rate.
     PercentOfDefault(f64),
 }
 
@@ -236,7 +241,8 @@ pub struct ChartInfo {
     /// Chart-level judgment difficulty. `None` means the source did not
     /// specify it.
     pub judge_rank: Option<JudgeRank>,
-    /// Maximum life gauge total. `None` means the source did not specify it.
+    /// Source gauge total. `None` means the source did not specify it; no
+    /// fallback or note-count formula is applied. The consumer resolves it.
     pub total: Option<GaugeTotal>,
     /// Master volume percentage (`#VOLWAV`; `100` is the original volume).
     /// `None` means the source did not specify it.

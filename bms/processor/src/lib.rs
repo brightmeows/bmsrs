@@ -832,6 +832,9 @@ impl BmsConverter<'_> {
     }
 
     /// Warn when `#TOTAL` is undefined, or defined at 60 or less.
+    ///
+    /// The processor does not synthesize a missing or invalid `#TOTAL`; the
+    /// consumer owns the gauge formula and fallback.
     fn collect_total_warnings(&mut self) {
         match self.bms.gameplay.total {
             None => self
