@@ -373,62 +373,34 @@ fn replay_takes_the_options_the_recording_was_made_with() {
 }
 
 #[test]
-fn prelude_exports_every_type_and_no_functions() {
+fn prelude_exports_common_types_and_no_functions() {
     use bmsrs::prelude::*;
-
-    // Traits are named through a bound, not a type argument.
-    fn bounded_by<T: Layout>() {}
-    fn drawn_by<T: ControlFlowRng>() {}
 
     fn named<T>() -> &'static str {
         std::any::type_name::<T>()
     }
 
-    // The prelude is types and traits only; every item is named here so a
-    // dropped re-export fails to compile. The bmson Processed, ParseError, and
-    // Layout share their names with bms and stay behind `bmsrs::bmson::`.
+    // The prelude is the common parse/process/playback path, not the complete
+    // curated surface. Every item is named here so a dropped re-export fails
+    // to compile; advanced types stay behind `bms::`, `bmson::`, `chart::`,
+    // or `raw`.
     let resolved = [
-        named::<AssetLookup>(),
         named::<Bms>(),
-        named::<BmsAudio>(),
-        named::<BmsCustomEvent>(),
-        named::<BmsGameplay>(),
-        named::<BmsKaleid>(),
-        named::<BmsNoteExt>(),
-        named::<BranchMismatch>(),
-        named::<BranchSelection>(),
-        named::<ControlFlowCompat>(),
-        named::<FirstBranch>(),
         named::<Input>(),
-        named::<JavaRandom>(),
-        named::<KaleidObject>(),
-        named::<KaleidObjectKind>(),
-        named::<Lr2Mt19937>(),
         named::<Outcome<Bms, Diagnostic>>(),
         named::<ParseError>(),
-        named::<SyntaxOptions>(),
         named::<ProcessError>(),
         named::<Processed>(),
-        named::<SourceEncoding>(),
         named::<SourceFormat>(),
-        named::<TextDecodeError>(),
-        named::<Bme>(),
         named::<Chart>(),
         named::<ChartData>(),
         named::<ChartError>(),
-        named::<ChartHints>(),
         named::<Event>(),
         named::<EventKind<()>>(),
-        named::<JudgementDeltas>(),
         named::<Lane>(),
-        named::<LifeDeltas>(),
-        named::<LnJudgeHint>(),
-        named::<LnLifeHint>(),
-        named::<LnTypeHint>(),
         named::<Note>(),
         named::<NoteKind>(),
-        named::<NoteRole>(),
-        named::<TimingTrack>(),
+        named::<NoteSide>(),
         named::<Diagnostic>(),
         named::<DiagnosticCode>(),
         named::<OutcomeError<Diagnostic>>(),
@@ -437,21 +409,13 @@ fn prelude_exports_every_type_and_no_functions() {
         named::<Player>(),
     ];
     #[cfg(feature = "bmson")]
-    let bmson_only = [
-        named::<Beat>(),
-        named::<Bmson>(),
-        named::<BmsonKaleid>(),
-        named::<BmsonNoteExt>(),
-        named::<GenericLayout>(),
-    ];
+    let bmson_only = [named::<Bmson>()];
     #[cfg(not(feature = "bmson"))]
     let bmson_only: [&'static str; 0] = [];
-    let expected = if cfg!(feature = "bmson") { 52 } else { 47 };
+    let expected = if cfg!(feature = "bmson") { 23 } else { 22 };
     assert_eq!(resolved.len() + bmson_only.len(), expected);
     assert!(resolved.iter().all(|name| !name.is_empty()));
     assert!(bmson_only.iter().all(|name| !name.is_empty()));
-    bounded_by::<Bme>();
-    drawn_by::<JavaRandom>();
 }
 
 #[test]

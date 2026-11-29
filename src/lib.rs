@@ -585,30 +585,22 @@ pub mod raw {
 
 /// Common imports for application code.
 ///
-/// Types and traits only: what the curated [`bms`] and
-/// [`bmson`] modules export, plus the chart, pipeline, and
-/// player types those signatures name. Functions stay behind their module
-/// (`bmsrs::bms::parse`, `bmsrs::bmson::parse_str`), so a glob import never
-/// puts a bare `parse` or `write` in scope. `tests/facade_api.rs` names every
-/// item, so dropping one fails to compile. When two modules export the same
-/// name, the prelude keeps the `bms` one: the bmson `Processed`, `ParseError`,
-/// and `Layout` stay behind [`bmson`]. [`Diagnostic`](crate::pipeline::Diagnostic)
-/// is shared by both formats and resolves through [`pipeline`].
+/// Types and traits only, limited to the common parse, process, and playback
+/// path. Functions stay behind their module (`bmsrs::bms::parse`,
+/// `bmsrs::bmson::parse_str`), so a glob import never puts a bare `parse` or
+/// `write` in scope. Advanced types (sidecars, layouts, branch control, hints)
+/// stay behind [`bms`], [`bmson`], [`chart`], or [`raw`].
+/// `tests/facade_api.rs` names every prelude item, so dropping one fails to
+/// compile. When two modules export the same name, the prelude keeps the `bms`
+/// one: the bmson `Processed`, `ParseError`, and `Layout` stay behind
+/// [`bmson`]. [`Diagnostic`](crate::pipeline::Diagnostic) is shared by both
+/// formats and resolves through [`pipeline`].
 pub mod prelude {
-    pub use crate::bms::layout::Bme;
-    pub use crate::bms::{
-        AssetLookup, Bms, BmsAudio, BmsCustomEvent, BmsGameplay, BmsKaleid, BmsNoteExt,
-        BranchMismatch, BranchSelection, ControlFlowCompat, ControlFlowRng, FirstBranch, Input,
-        JavaRandom, KaleidObject, KaleidObjectKind, Layout, Lr2Mt19937, Outcome, ParseError,
-        ProcessError, Processed, SourceEncoding, SourceFormat, SyntaxOptions, TextDecodeError,
-    };
+    pub use crate::bms::{Bms, Input, Outcome, ParseError, ProcessError, Processed, SourceFormat};
     #[cfg(feature = "bmson")]
-    pub use crate::bmson::layout::Beat;
-    #[cfg(feature = "bmson")]
-    pub use crate::bmson::{Bmson, BmsonKaleid, BmsonNoteExt, GenericLayout};
+    pub use crate::bmson::Bmson;
     pub use crate::chart::{
-        Chart, ChartData, ChartError, ChartHints, Event, EventKind, JudgementDeltas, Lane,
-        LifeDeltas, LnJudgeHint, LnLifeHint, LnTypeHint, Note, NoteKind, NoteRole, TimingTrack,
+        Chart, ChartData, ChartError, Event, EventKind, Lane, Note, NoteKind, NoteSide,
     };
     pub use crate::pipeline::{Diagnostic, DiagnosticCode, OutcomeError, Severity, SourceSpan};
     pub use crate::player::Player;

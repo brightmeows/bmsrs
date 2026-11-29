@@ -133,11 +133,13 @@ one type with constructors, and still no terminal `build()`.
 
 Every type named by a curated facade entry point must resolve from the same
 module. `tests/facade_api.rs` names them, so dropping a re-export fails to
-compile. `raw` is the escape hatch for everything else, which means `prelude`
-imports from the curated modules and never from `raw`; it exports types and
-traits only, so functions stay behind `bms::` and `bmson::`. When `bms` and
-`bmson` export the same name, the prelude exports the `bms` one and the bmson
-one stays behind `bmsrs::bmson::`.
+compile. `raw` is the escape hatch for everything else. The `prelude` is the
+common parse, process, and playback path, not the complete curated surface; it
+imports from the curated modules and never from `raw`, and exports types and
+traits only, so functions stay behind `bms::` and `bmson::`. Advanced types
+stay behind their owning module. When `bms` and `bmson` export the same name,
+the prelude exports the `bms` one and the bmson one stays behind
+`bmsrs::bmson::`.
 
 `pub` inside a private module is the house style: `clippy::redundant_pub_crate`
 is denied, and the private module already caps visibility. The compiler's
