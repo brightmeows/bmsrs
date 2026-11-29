@@ -99,7 +99,7 @@ pub enum ProcessError {
     /// Chart data construction or validation failed.
     ///
     /// This includes unsafe resource paths, non-finite chart metadata, and
-    /// non-finite chart hints.
+    /// non-finite life deltas.
     #[error(transparent)]
     ChartData(#[from] ChartError),
     /// Initial BPM is zero.

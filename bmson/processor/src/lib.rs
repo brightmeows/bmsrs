@@ -94,7 +94,7 @@ pub enum ProcessError {
     Timing(#[from] TimingTrackError),
     /// Chart data construction or validation failed.
     ///
-    /// This includes non-finite chart hints and metadata.
+    /// This includes non-finite life deltas and metadata.
     #[error(transparent)]
     ChartData(#[from] ChartError),
     /// The `generic-nkeys` mode key count must be positive and within `u8`

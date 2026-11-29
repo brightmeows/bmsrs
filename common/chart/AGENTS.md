@@ -77,7 +77,7 @@ queries.
 | `Event`'s `tick()` method | uniform access to the tick field of every variant |
 | `Event::sort_key()` | the `(tick, priority)` composite key and the only same-tick ordering entry point |
 | `ChartData::new(init_bpm, resolution, events, audio_assets)` | sorts events, validates, and returns the only public constructor result; fields are private |
-| `ChartData::validate()` | private constructor guard: positive finite `init_bpm`, positive `resolution`, finite chart hints, positive finite BPM events, finite SCROLL/SPEED rates, finite JudgeRank percentages, and note/BGM audio indices |
+| `ChartData::validate()` | private constructor guard: positive finite `init_bpm`, positive `resolution`, finite life deltas, positive finite BPM events, finite SCROLL/SPEED rates, finite JudgeRank percentages, and note/BGM audio indices |
 | `ChartData::try_map_events` / `try_filter_map_events` | re-sort and revalidate after a transformation; return `Result` |
 | `ChartHints` / `with_hints` | groups the five per-chart hints (LN type/judge/life and judge/life deltas), replaces them as one block, and validates finite life deltas; there are no per-field hint setters |
 | `Chart::new(song, chart, data)` | validates finite numeric metadata, safe resource paths, and BGA resource references; the embedded `ChartData` is already valid |
