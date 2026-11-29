@@ -14,12 +14,10 @@ readme.workspace = true
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 derive_more.workspace = true
 serde_with.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lib]
 

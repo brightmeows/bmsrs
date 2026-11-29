@@ -2,7 +2,7 @@
 
 ## Role
 
-Type definitions for the bmson JSON format (v0/v1/v2).
+Type definitions and JSON parsing for the bmson format (v0/v1/v2).
 
 ## Module structure
 
@@ -16,11 +16,17 @@ re-exported from the root; v2 types live at the crate root.
 the JSON `"version"` field. The implementation is lightweight and does not need
 `serde_json`.
 
+## Parsing
+
+`Bmson::from_json` is the parse entry: it detects the version, deserializes v2
+directly, and deserializes v0/v1 into their own schema before upgrading through
+`TryFrom`. Every failure is a `BmsonError` variant (`UnknownVersion`, `Json`,
+`Upgrade`). The facade's `bmson::parse_str` and `bmson::parse` delegate to it.
+
 ## Dependencies
 
-`serde_json` is a **dev-only** dependency; the library itself does not depend
-on any JSON library. Tests interact with version-specific types directly
-through `serde_json::from_str`/`to_string`.
+`serde_json` is a regular dependency used by `Bmson::from_json`. Tests interact
+with version-specific types directly through `serde_json::from_str`/`to_string`.
 
 ## Non-obvious rules
 

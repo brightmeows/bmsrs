@@ -23,14 +23,15 @@ Stage responsibilities live in each crate's AGENTS.md.
 ## Version model
 
 bmson has three schema versions: v0.21, v1.0, and v2.0. v2 is the root schema;
-v0/v1 must first be upgraded to v2 through `Bmson::from` / `TryFrom` before the
-processor can handle them.
+`Bmson::from_json` parses any version and upgrades v0/v1 to v2, so the processor
+always receives the root schema. The legacy `TryFrom` conversions stay for
+callers that deserialize into `v0::Bmson` or `v1::Bmson` on purpose.
 
 ## Design principles
 
 | Principle | Meaning |
 |-----------|---------|
-| Type definition and parsing combined | `bmsrs-bmson-model` supports JSON deserialization directly through `serde`, with no separate parsing layer |
+| Type definition and parsing combined | `bmsrs-bmson-model` owns both the schema types and the parse entry `Bmson::from_json`; there is no separate parsing crate |
 | Mode families decoupled | `Layout` zero-sized types decouple key mapping; `mode_hint` decides dispatch |
 | Audio pre-slicing | `SoundChannel` is pre-sliced at startup into an array of `AudioAsset`s, looked up by index at runtime |
 

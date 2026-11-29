@@ -97,7 +97,6 @@ dependencies = [
  "bmsrs-player",
  "encoding_rs",
  "rayon",
- "serde_json",
  "thiserror",
 ]
 
