@@ -63,7 +63,6 @@
 //! ```
 
 pub mod note_table;
-pub mod viewport;
 
 mod scroll_cache;
 mod speed_cache;
@@ -80,13 +79,14 @@ use crate::scroll_cache::ScrollCache;
 use crate::speed_cache::SpeedCache;
 
 pub use crate::note_table::{LongNotePair, NoteId, NotePoint, NoteRef, NoteTable};
-pub use crate::viewport::{Viewport, VisibleLine, VisibleLongNote, VisibleNote};
 
 /// Stateful simulator that tracks playback progress through a [`Chart`].
 ///
 /// The player keeps the current playback time and derives timing, scroll, and
-/// note indexes from the chart's event stream. It does not judge, render, or
-/// schedule audio.
+/// note indexes from the chart's event stream. It is a pure function of the
+/// chart and the current time: player configuration such as hi-speed, lane
+/// geometry, and CONSTANT mode, and all playback state beyond the clock
+/// belong to the consumer. It does not judge, render, or schedule audio.
 pub struct Player<T: NoteExt = (), C: CustomEvent = NoCustomEvent> {
     /// Chart being played.
     chart: Chart<T, C>,

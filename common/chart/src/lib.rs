@@ -46,9 +46,9 @@
 //! Processors may produce a `Chart` with format extensions (such as
 //! `BmsonNoteExt` or `BmsCustomEvent`). After consuming those extensions,
 //! callers can use [`ChartData::try_filter_map_events`] to erase the chart to
-//! `Chart<(), NoCustomEvent>` for renderers that only depend on the core IR. To
-//! replace only the per-note extension while keeping custom events, use
-//! [`ChartData::try_map_events`].
+//! `Chart<(), NoCustomEvent>` for renderers that only depend on the core IR.
+//! The same call changes only the per-note extension when the closure keeps
+//! the custom events and returns every event.
 //!
 //! # Example
 //!
@@ -772,52 +772,13 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
         Ok(())
     }
 
-    /// Transform every event through a mapping function and return a new
-    /// `ChartData` with all other fields unchanged.
-    ///
-    /// The `NoteExt` type may change (for example, erasing `BmsonNoteExt` to
-    /// `()`), while the `CustomEvent` type stays the same.
-    ///
-    /// Typical use: when a renderer consumes only core note fields, replace the
-    /// per-note extension of `Chart<BmsonNoteExt, NoCustomEvent>` with `()`;
-    /// the custom event type stays unchanged.
-    ///
-    /// To change the `CustomEvent` type or filter events at the same time, use
-    /// [`try_filter_map_events`](Self::try_filter_map_events).
-    ///
-    /// The result is re-sorted and re-validated. Returns [`ChartError`] when
-    /// the mapped events violate a chart invariant.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ChartError`] when the mapped events violate a chart
-    /// invariant.
-    ///
-    /// # Example
-    ///
-    /// ```rust
-    /// # use bmsrs_chart::{ChartData, Event, NoteExt, NoCustomEvent, EventKind};
-    /// # fn example(data: ChartData<(), NoCustomEvent>) {
-    /// let mapped: ChartData<(), NoCustomEvent> = data
-    ///     .try_map_events(|e| Event::new(e.tick(), e.kind.map_ext(|_| ())))
-    ///     .unwrap();
-    /// # }
-    /// ```
-    pub fn try_map_events<U: NoteExt>(
-        self,
-        mut f: impl FnMut(Event<T, C>) -> Event<U, C>,
-    ) -> Result<ChartData<U, C>, ChartError> {
-        self.rebuild_events(|e| Some(f(e)))
-    }
-
     /// Transform every event through a mapping-and-filter function, changing
     /// both the `T` and `C` generic parameters.
     ///
     /// Events returning [`None`] are dropped. All other fields are unchanged.
     ///
-    /// Difference from [`try_map_events`](Self::try_map_events):
-    /// - `try_map_events` changes only `T: NoteExt` and keeps `C: CustomEvent`;
-    /// - `try_filter_map_events` can change both and supports dropping events.
+    /// To change only `T: NoteExt` and keep every event, map the note
+    /// extension with [`EventKind::map_ext`] and return `Some` for each event.
     ///
     /// Typical use: convert `Chart<T, BmsCustomEvent>` into
     /// `Chart<U, NoCustomEvent>` while dropping every `Custom` event. After
@@ -860,7 +821,7 @@ impl<T: NoteExt, C: CustomEvent> ChartData<T, C> {
     /// Rebuild the event vector through a mapping function, sort it, and
     /// validate the result.
     ///
-    /// Shared implementation of [`try_map_events`](Self::try_map_events) and
+    /// Implementation of
     /// [`try_filter_map_events`](Self::try_filter_map_events); field
     /// destructuring is centralized here, so adding a field only requires
     /// updating this method.
@@ -1066,23 +1027,6 @@ impl<T: NoteExt, C: CustomEvent> Chart<T, C> {
             }
         }
         Ok(())
-    }
-
-    /// Transform every event through a mapping function and return a new
-    /// `Chart` with all other fields unchanged.
-    ///
-    /// See [`ChartData::try_map_events`]. BGA references are revalidated.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ChartError`] when the mapped events violate a chart
-    /// invariant.
-    pub fn try_map_events<U: NoteExt>(
-        self,
-        f: impl FnMut(Event<T, C>) -> Event<U, C>,
-    ) -> Result<Chart<U, C>, ChartError> {
-        let Self { song, chart, data } = self;
-        Chart::<U, C>::new(song, chart, data.try_map_events(f)?)
     }
 
     /// Transform every event through a mapping-and-filter function, changing

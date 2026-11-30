@@ -338,12 +338,13 @@ fn ideal_mode_treats_else_as_a_fallback() {
 }
 
 #[test]
-fn lr2_rng_state_continues_into_the_lane_shuffle() {
+fn lr2_rng_state_continues_after_branch_selection() {
     let file = SourceFile::parse("#RANDOM 2\n#IF 1\n#00111:01\n#ENDIF\n").source_file();
     let mut rng = Lr2Mt19937::new(391);
+    let mut reference = Lr2Mt19937::new(391);
     let (_lines, _selection) = file.select_lines(&mut rng, ControlFlowCompat::Jbms);
-    // One `#RANDOM` draw happened; the shuffle continues from that state.
-    let table = rng.shuffle_key_table(7);
-    assert_eq!(table.len(), 8);
-    assert_ne!(table, [0, 1, 2, 3, 4, 5, 6, 7].map(|v: usize| v));
+    // One `#RANDOM` draw consumed one word; the generator stays with the
+    // caller and the stream continues from that state.
+    let _one_word = reference.get_rand(1);
+    assert_eq!(rng.next_u32(), reference.next_u32());
 }

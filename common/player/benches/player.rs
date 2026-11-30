@@ -17,7 +17,7 @@ use bmsrs_chart::{
     Chart, ChartData, ChartInfo, Event, EventKind, Lane, Note, NoteAudio, NoteKind, NoteRole,
     NoteSide, SongInfo, TimingTrack,
 };
-use bmsrs_player::{Player, Viewport};
+use bmsrs_player::Player;
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
@@ -232,17 +232,13 @@ fn bench_player_events_in_range(c: &mut Criterion) {
     group.finish();
 }
 
-/// Benchmark: Viewport projection and time-domain SPEED lookup.
-fn bench_viewport(c: &mut Criterion) {
-    let mut group = c.benchmark_group("player::viewport");
+/// Benchmark: time-domain SPEED lookup on the per-frame path.
+fn bench_spacing(c: &mut Criterion) {
+    let mut group = c.benchmark_group("player::spacing");
     let chart = build_chart(2000);
     let player = Player::new(chart);
-    let viewport = Viewport::new(2.0, 0.8);
     let time = player.tick_to_duration(player.chart().data().last_tick() / 2);
 
-    group.bench_function("visible_notes_at", |b| {
-        b.iter(|| black_box(viewport.visible_notes_at(&player, time).count()));
-    });
     group.bench_function("spacing_at_time", |b| {
         b.iter(|| black_box(player.spacing_at_time(time)));
     });
@@ -255,6 +251,6 @@ criterion_group!(
     bench_timing_cache_tick_to_duration,
     bench_player_advance,
     bench_player_events_in_range,
-    bench_viewport,
+    bench_spacing,
 );
 criterion_main!(benches);

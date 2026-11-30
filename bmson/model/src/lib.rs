@@ -17,6 +17,14 @@
 //! `BarLine.k`, and a roundtrip through either version may lose extension
 //! fields the older schema cannot carry.
 //!
+//! # Parsing
+//!
+//! [`Bmson::from_json`] detects the version from the top-level `"version"`
+//! field and returns the root schema: v2 text deserializes directly, and v0
+//! or v1 text deserializes into its own schema and upgrades through
+//! `TryFrom`. The legacy types stay public for callers that need them as
+//! written.
+//!
 //! # Module layout
 //!
 //! | Module | Content |
@@ -476,9 +484,52 @@ pub enum BmsonError {
     #[error("unknown bmson version: {0}")]
     UnknownVersion(String),
 
+    /// The text is not valid JSON for the detected schema.
+    #[error("bmson JSON parse error: {0}")]
+    Json(#[from] serde_json::Error),
+
     /// A conversion between the root schema and a legacy version failed.
     #[error(transparent)]
     Upgrade(#[from] UpgradeError),
+}
+
+impl Bmson {
+    /// Parse a bmson JSON document of any supported version into the root
+    /// (v2) schema.
+    ///
+    /// The version comes from [`DetectedVersion::detect`]. A v0 or v1
+    /// document deserializes into its own schema and upgrades through
+    /// `TryFrom`, so the result is always a v2 [`Bmson`]. Callers that need
+    /// the legacy types as written deserialize into [`v0::Bmson`] or
+    /// [`v1::Bmson`] directly.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// let json = r#"{"version":"2.0.0","song_info":{"title":"T","artist":"A","genre":"G"},"chart_info":{"level":1,"bga":{"bga_header":[],"bga_events":[],"layer_events":[],"poor_events":[]}},"chart_data":{"init_bpm":120}}"#;
+    /// let bmson = bmsrs_bmson_model::Bmson::from_json(json).unwrap();
+    /// assert_eq!(bmson.song_info.title, "T");
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BmsonError::UnknownVersion`] when the `"version"` field is
+    /// present but not recognized, [`BmsonError::Json`] when the text is not
+    /// valid JSON for the detected schema, and [`BmsonError::Upgrade`] when
+    /// a v0 or v1 document carries a non-positive `init_bpm`.
+    pub fn from_json(json: &str) -> Result<Self, BmsonError> {
+        match DetectedVersion::detect(json)? {
+            DetectedVersion::V2 => Ok(serde_json::from_str(json)?),
+            DetectedVersion::V1 => {
+                let legacy: v1::Bmson = serde_json::from_str(json)?;
+                Ok(legacy.try_into()?)
+            }
+            DetectedVersion::V0 => {
+                let legacy: v0::Bmson = serde_json::from_str(json)?;
+                Ok(legacy.try_into()?)
+            }
+        }
+    }
 }
 
 /// Detected bmson format version, determined by inspecting the `"version"` field

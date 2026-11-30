@@ -4,10 +4,21 @@
 
 Pure simulation layer for `Chart<T>`. Derives timing, scroll caches, and a
 stable note index from the chart event stream, then exposes time, event, note,
-and viewport queries.
+and scroll queries.
 
 **No I/O, rendering, judging, scoring, gauge computation, or TOTAL resolution.**
 Judgment and gauge policy belong to the caller.
+
+## Pure function boundary
+
+`Player` is a pure function of the chart and the current time. Everything
+that depends on player configuration or playback state stays with the
+consumer: hi-speed and its engine-specific meaning, lane geometry and cover,
+CONSTANT mode, judgment, gauge, input. The scroll-domain primitives
+(`scroll_position_at_f64`, `scroll_delta`, `spacing_at_time`) are the only
+visibility inputs a renderer needs; the delta of a note is
+`scroll_delta(cursor, note_tick)` and the renderer scales it by its own
+hi-speed.
 
 ## Gauge and TOTAL boundary
 
@@ -37,8 +48,8 @@ During a STOP, `current_time()` keeps flowing while ticks freeze. Use
 |------|-------------|
 | events are the only timing source | `TimingTrack::from_events` derives BPM changes and stops; do not add a second timing field |
 | `NotePoint` is descriptive | `Normal + Release` is a release keysound/BSS marker; `Long + Release` is an MSS endpoint. The caller decides with its Ln/Cn/Hcn policy. There is no `notes_for_judgement` |
-| Viewport is scroll-domain | Never convert a time window to a tick range for visibility. During a STOP, future notes stay frozen on screen; Viewport uses `scroll_position_at_f64` and `spacing_at_time` |
-| Viewport delta ranges | The `visible_*_in` queries take a scroll-delta range (`impl RangeBounds<f64>`) relative to the judgment line; `..` yields everything. During reverse-scroll sections future notes sit below the line (negative delta), so the default `visible_*_at` window misses them by design — pass a range with a negative lower bound. `progress` stays `delta / max_scroll_delta_at` (signed; judgment line 0.0, lane top 1.0) regardless of the range |
+| Visibility is scroll-domain | Never convert a time window to a tick range for visibility. During a STOP, future notes stay frozen on screen; `scroll_position_at_f64` and `spacing_at_time` are the inputs |
+| Scroll delta is signed | `scroll_delta(cursor, tick)` is negative for notes below the judgment line; during reverse-scroll sections future notes approach from below, so a renderer that clips to `0..max` misses them by design |
 | SPEED is time-interpolated | Keyframes store wall-clock time; before the first keyframe, interpolate from 1.0 at time zero |
 | `events_in_time_range` is exact | It maps to a coarse tick range, then filters by `tick_to_duration(event.tick())` in `[start, end)` |
 | `events_in_range` handles `u64::MAX` | Bound matching uses `partition_point` directly, not `end_tick = u64::MAX` |
@@ -47,7 +58,7 @@ During a STOP, `current_time()` keeps flowing while ticks freeze. Use
 ## Performance benchmarks
 
 The hot-path benchmarks (`benches/player.rs`) quantify per-frame timing,
-event, note, and viewport costs.
+event, note, and spacing costs.
 
 ```bash
 cargo bench -p bmsrs-player --bench player -- --quick  # quick estimate

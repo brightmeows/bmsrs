@@ -43,8 +43,8 @@ pub mod bms {
     pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
     pub use processor::{
-        AssetLookup, BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind,
-        ProcessError, Processed,
+        BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError,
+        Processed,
     };
 
     /// Every BMS mode family: the [`Layout`] trait
@@ -223,20 +223,6 @@ pub mod bms {
             .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
     }
 
-    /// Convert `Bms` to a chart with an explicit layout and asset policy.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`processor::ProcessError`] when conversion fails.
-    pub fn process_with_assets(
-        bms: &model::Bms,
-        layout: impl processor::layout::Layout,
-        assets: processor::AssetLookup<'_>,
-    ) -> Result<Outcome<processor::Processed, Diagnostic>, processor::ProcessError> {
-        processor::Processor::process_with_assets(bms, layout, assets)
-            .map(|outcome| outcome.map_diagnostics(Diagnostic::from))
-    }
-
     /// Write the full `Bms` model as canonical BMS text.
     #[must_use]
     pub fn write(bms: &model::Bms) -> String {
@@ -407,21 +393,7 @@ pub mod bmson {
     ///
     /// Returns [`ParseError`] when the JSON or version is invalid.
     pub fn parse_str(json: &str) -> Result<model::Bmson, ParseError> {
-        match model::DetectedVersion::detect(json)? {
-            model::DetectedVersion::V2 => Ok(serde_json::from_str(json)?),
-            model::DetectedVersion::V1 => {
-                let v1: model::v1::Bmson = serde_json::from_str(json)?;
-                v1.try_into().map_err(|error: model::UpgradeError| {
-                    ParseError::Version(model::BmsonError::Upgrade(error))
-                })
-            }
-            model::DetectedVersion::V0 => {
-                let v0: model::v0::Bmson = serde_json::from_str(json)?;
-                v0.try_into().map_err(|error: model::UpgradeError| {
-                    ParseError::Version(model::BmsonError::Upgrade(error))
-                })
-            }
-        }
+        model::Bmson::from_json(json).map_err(ParseError::from)
     }
 
     /// Parse BMSON JSON bytes, upgrading v0/v1 to the root v2 schema.
@@ -486,14 +458,11 @@ pub mod bmson {
             /// The rejected source format.
             format: SourceFormat,
         },
-        /// JSON parse error.
-        #[error("JSON parse error: {0}")]
-        Json(#[from] serde_json::Error),
         /// The input is not UTF-8 text.
         #[error("BMSON input cannot be decoded: {0}")]
         Decode(#[from] bmsrs_bms_source::TextDecodeError),
-        /// Version detection or conversion error.
-        #[error("BMSON version error: {0}")]
+        /// Version detection, JSON parsing, or schema conversion error.
+        #[error("BMSON parse error: {0}")]
         Version(#[from] model::BmsonError),
         /// File read error.
         #[error("failed to read file: {0}")]
