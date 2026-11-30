@@ -1,6 +1,6 @@
 //! Full-text decoding tests.
 
-use bmsrs_bms_source::{Document, SourceEncoding, TextDecodeError};
+use bmsrs_source::{Document, SourceEncoding, TextDecodeError};
 
 /// Encode text with the given encoding.
 fn encode(text: &str, encoding: &'static encoding_rs::Encoding) -> Vec<u8> {

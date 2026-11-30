@@ -4,13 +4,13 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::num::NonZeroUsize;
 
-use bmsrs_bms_source::{Document, TextDecodeError};
 use bmsrs_bms_syntax::{
     BranchMismatch, BranchSelection, ControlFlowRng, SourceFile, SyntaxLineKind, SyntaxOptions,
     TextRange, TextSize,
 };
 use bmsrs_bms_values::{BmsToken, BmsTokenizeError};
 use bmsrs_pipeline::{DiagnosticCode, ErrorStrategy, HasSeverity, Severity, SourceSpan};
+use bmsrs_source::{Document, TextDecodeError};
 
 use bmsrs_bms_model::Bms;
 

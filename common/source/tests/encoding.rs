@@ -1,6 +1,6 @@
 //! Encoding detection and support-range tests.
 
-use bmsrs_bms_source::{DetectionMethod, Document, SourceEncoding};
+use bmsrs_source::{DetectionMethod, Document, SourceEncoding};
 
 #[test]
 fn bom_selects_utf8() {

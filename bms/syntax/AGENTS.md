@@ -4,7 +4,7 @@
 
 BMS syntax layer: builds a rowan CST over decoded text and handles lexing,
 error-tolerant parsing, nested control flow, and branch-selection queries. It
-does not handle byte encoding (`bmsrs-bms-source`) or semantic value parsing
+does not handle byte encoding (`bmsrs-source`) or semantic value parsing
 (`bmsrs-bms-parser`).
 
 ## Tree shape

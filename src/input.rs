@@ -3,8 +3,8 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use bmsrs_bms_source::{Document, SourceEncoding};
 use bmsrs_pipeline::SourceFormat;
+use bmsrs_source::{Document, SourceEncoding};
 
 /// Where a chart comes from.
 ///

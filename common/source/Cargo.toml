@@ -1,5 +1,5 @@
 [package]
-name = "bmsrs-bms-source"
+name = "bmsrs-source"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

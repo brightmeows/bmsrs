@@ -1,8 +1,8 @@
 //! Lossless documents: construction, line indexing, and byte-preserving render.
 
-use crate::classify::{ScanState, classify_line, scan_line};
+use crate::classify::{ScanState, UnitWidth, classify_line, scan_line};
 use crate::source::split_lines;
-use crate::{DetectedEncoding, DetectionMethod, Line, SourceEncoding, UnitWidth};
+use crate::{DetectedEncoding, DetectionMethod, Line, SourceEncoding};
 use std::fmt;
 
 /// A lossless BMS document.

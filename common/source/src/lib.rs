@@ -1,6 +1,6 @@
-//! BMS source-text layer.
+//! Source-text layer: bytes to lines, shared by the BMS and BMSON pipelines.
 //!
-//! This crate handles only the "bytes to lines" part and does not parse BMS
+//! This crate handles only the "bytes to lines" part and parses no chart
 //! syntax:
 //!
 //! - **Byte fidelity**: it retains the raw bytes and encoding, and returns them
@@ -10,9 +10,10 @@
 //! - **Read-only render**: [`Document::render`] returns the original byte
 //!   sequence, including the BOM and every terminator.
 //!
-//! Header commands, channel lines, and the structure of `#RANDOM` / `#SWITCH`
-//! are handled by the CST in `bmsrs-bms-syntax`. This layer only classifies a
-//! line as blank, comment, plain text, or a decode error.
+//! BMS header commands, channel lines, and the structure of `#RANDOM` /
+//! `#SWITCH` are handled by the CST in `bmsrs-bms-syntax`; BMSON text is
+//! decoded here and parsed by `bmsrs-bmson-model`. This layer only classifies
+//! a line as blank, comment, plain text, or a decode error.
 //!
 //! # Line model
 //!
@@ -40,7 +41,7 @@ mod encoding;
 mod line;
 mod source;
 
-pub use classify::{ScanState, Scanned, UnitWidth};
+pub use classify::{ScanState, Scanned};
 pub use document::{Document, TextDecodeError};
 pub use encoding::{DetectedEncoding, DetectionMethod, SourceEncoding, UnsupportedEncoding};
 pub use line::{Line, LineEnding, LineError, LineKind};
