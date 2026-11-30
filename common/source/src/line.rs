@@ -35,6 +35,40 @@ impl LineEnding {
             Self::CrLf => unit * 2,
         }
     }
+
+    /// Append this terminator's bytes in the given encoding.
+    pub(crate) fn append_to(self, bytes: &mut Vec<u8>, encoding: SourceEncoding) {
+        match self {
+            Self::Lf => push_unit(bytes, encoding, b'\n'),
+            Self::Cr => push_unit(bytes, encoding, b'\r'),
+            Self::CrLf => {
+                push_unit(bytes, encoding, b'\r');
+                push_unit(bytes, encoding, b'\n');
+            }
+            Self::None => {}
+        }
+    }
+}
+
+/// Append one ASCII byte in the encoding's code-unit width and endianness.
+fn push_unit(bytes: &mut Vec<u8>, encoding: SourceEncoding, byte: u8) {
+    if let Some(little_endian) = encoding.utf16_little_endian() {
+        let unit = u16::from(byte);
+        if little_endian {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        } else {
+            bytes.extend_from_slice(&unit.to_be_bytes());
+        }
+    } else if let Some(big_endian) = encoding.utf32_big_endian() {
+        let unit = u32::from(byte);
+        if big_endian {
+            bytes.extend_from_slice(&unit.to_be_bytes());
+        } else {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+    } else {
+        bytes.push(byte);
+    }
 }
 
 /// A line in a document.

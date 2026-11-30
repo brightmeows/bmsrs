@@ -154,8 +154,9 @@ impl Document {
 
     /// Emit the full file bytes.
     ///
-    /// The document is lossless and read-only, so this is exactly the input
-    /// byte sequence, including the BOM and every terminator.
+    /// The document is lossless, so this is exactly the input byte sequence,
+    /// including the BOM and every terminator. A document produced by
+    /// [`edit`](Self::edit) returns the edited sequence.
     #[must_use]
     pub fn render(&self) -> Vec<u8> {
         self.bytes.clone()

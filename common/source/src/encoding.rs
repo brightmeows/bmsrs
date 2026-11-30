@@ -342,6 +342,39 @@ impl SourceEncoding {
         }
     }
 
+    /// Encode text in this encoding, rejecting characters it cannot represent.
+    ///
+    /// No BOM is emitted: a document stores its BOM once, as a prefix.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnmappableCharacter`] when the encoding has no representation
+    /// for a character in `text`.
+    pub fn encode(self, text: &str) -> Result<Vec<u8>, UnmappableCharacter> {
+        // `encoding_rs::Encoding::encode` returns the input bytes unchanged
+        // when the text is ASCII, which is wrong for wide encodings. UTF-16
+        // and UTF-32 are encoded here instead.
+        if let Some(little_endian) = self.utf16_little_endian() {
+            return Ok(encode_utf16(text, little_endian));
+        }
+        if let Some(big_endian) = self.utf32_big_endian() {
+            return Ok(encode_utf32(text, big_endian));
+        }
+        match self.0 {
+            Inner::Encoding(encoding) => {
+                let (bytes, _, had_errors) = encoding.encode(text);
+                if had_errors {
+                    Err(UnmappableCharacter {
+                        encoding: encoding.name(),
+                    })
+                } else {
+                    Ok(bytes.into_owned())
+                }
+            }
+            Inner::Utf32 { big_endian } => Ok(encode_utf32(text, big_endian)),
+        }
+    }
+
     /// Return the length of this encoding's BOM at the start of the file.
     pub(crate) fn bom_len(self, bytes: &[u8]) -> usize {
         match self.0 {
@@ -384,6 +417,36 @@ fn decode_utf32(bytes: &[u8], big_endian: bool) -> (Cow<'_, str>, bool) {
         text.push('\u{FFFD}');
     }
     (Cow::Owned(text), had_errors)
+}
+
+/// Encode text as UTF-16 code units without a BOM.
+fn encode_utf16(text: &str, little_endian: bool) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(text.len().saturating_mul(2));
+    let mut units = [0u16; 2];
+    for character in text.chars() {
+        for unit in character.encode_utf16(&mut units) {
+            if little_endian {
+                bytes.extend_from_slice(&unit.to_le_bytes());
+            } else {
+                bytes.extend_from_slice(&unit.to_be_bytes());
+            }
+        }
+    }
+    bytes
+}
+
+/// Encode text as UTF-32 code units without a BOM.
+fn encode_utf32(text: &str, big_endian: bool) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(text.len().saturating_mul(4));
+    for character in text.chars() {
+        let value = u32::from(character);
+        if big_endian {
+            bytes.extend_from_slice(&value.to_be_bytes());
+        } else {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    bytes
 }
 
 /// Encoding detection result.
@@ -491,4 +554,12 @@ fn scan_charset_header(input: &[u8]) -> Option<String> {
         i += 1;
     }
     None
+}
+
+/// Text cannot be represented in the target encoding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("text cannot be represented in {encoding}")]
+pub struct UnmappableCharacter {
+    /// Target encoding name.
+    pub encoding: &'static str,
 }

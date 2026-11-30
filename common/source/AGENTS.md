@@ -14,7 +14,8 @@ depends on no domain crate.
 | Invariant | Meaning |
 |-----------|---------|
 | Original bytes are unchanged | `render()` returns the exact input byte sequence, without decoding or re-encoding |
-| Read-only document | There is no line edit API; tools that need byte-faithful edits do them on their own copy and rebuild the document |
+| Batch edits are atomic | `Document::edit` applies a batch of `LineEdit` values and returns a new document; an out-of-range index or unencodable text fails the whole batch and leaves the original untouched |
+| Untouched lines are byte-exact | An edit re-emits only the lines it changed; every other line keeps its original bytes, terminator, and trivia |
 | Line terminators are preserved per line | LF, CRLF, CR, and no terminator are each recorded and returned verbatim |
 | The BOM is kept separate | The BOM is a document prefix and never enters the first line's content |
 | No semantic classification | Lines are only `Blank` / `Comment` / `Text` / `Error(Decode)` |
