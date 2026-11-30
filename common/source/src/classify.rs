@@ -53,6 +53,20 @@ pub enum UnitWidth {
     ),
 }
 
+impl UnitWidth {
+    /// Return the scanning width for an encoding.
+    pub(crate) fn for_encoding(encoding: SourceEncoding) -> Self {
+        encoding.utf16_little_endian().map_or_else(
+            || {
+                encoding
+                    .utf32_big_endian()
+                    .map_or(Self::Single, Self::Utf32)
+            },
+            Self::Utf16,
+        )
+    }
+}
+
 /// Scan one line, update the cross-line state, and return the content span.
 pub fn scan_line(bytes: &[u8], width: UnitWidth, state: &mut ScanState) -> Scanned {
     let mut units = Units::new(bytes, width).peekable();

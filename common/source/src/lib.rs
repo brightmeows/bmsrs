@@ -7,8 +7,11 @@
 //!   verbatim without decoding or re-encoding.
 //! - **Line structure**: it splits the file into lines and records each line's
 //!   byte range, terminator, and whitespace/comment classification.
-//! - **Read-only render**: [`Document::render`] returns the original byte
+//! - **Byte-preserving render**: [`Document::render`] returns the original byte
 //!   sequence, including the BOM and every terminator.
+//! - **Atomic batch edits**: [`Document::edit`] applies a batch of
+//!   [`LineEdit`] values and returns a new document, leaving untouched lines
+//!   byte-exact and failing the whole batch on any invalid edit.
 //!
 //! BMS header commands, channel lines, and the structure of `#RANDOM` /
 //! `#SWITCH` are handled by the CST in `bmsrs-bms-syntax`; BMSON text is
@@ -37,11 +40,15 @@
 
 mod classify;
 mod document;
+mod edit;
 mod encoding;
 mod line;
 mod source;
 
 pub use classify::{ScanState, Scanned};
 pub use document::{Document, TextDecodeError};
-pub use encoding::{DetectedEncoding, DetectionMethod, SourceEncoding, UnsupportedEncoding};
+pub use edit::{EditError, LineEdit};
+pub use encoding::{
+    DetectedEncoding, DetectionMethod, SourceEncoding, UnmappableCharacter, UnsupportedEncoding,
+};
 pub use line::{Line, LineEnding, LineError, LineKind};
