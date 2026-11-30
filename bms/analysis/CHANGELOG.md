@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-analysis-v0.0.3...bmsrs-bms-analysis-v0.0.4) - 2026-11-30
+
+### Bug Fixes
+
+- *(analysis)* report channel group labels in docs
+
+### Documentation
+
+- *(readme)* cite the KaleidBeat manual for the .bmc extension
+- *(player)* keep gauge and TOTAL policy in the consumer
+- update diagnostic and chart boundary contracts
+- correct stale passages found in the full read
+- prune AGENTS.md and co-locate the boundary registers
+- refresh the release version and record the visibility rules
+
+### Features
+
+- *(facade)* [**breaking**] accept Input on the BMSON entry points (migration: bmson::ParseError::Utf8 is replaced by Decode(TextDecodeError) and the enum is non_exhaustive with a new Format variant; SourceFormat::from_path now maps .json to Bmson.)
+
+### Refactoring
+
+- *(source)* [**breaking**] move the text layer to common and rename it bmsrs-source (migration: `bmsrs-bms-source` is now `bmsrs-source` at
+`common/source`. Replace `bmsrs_bms_source` with `bmsrs_source` and)
+- *(source)* [**breaking**] drop incremental parsing and document editing (migration: IncrementalParser is removed; parse with SourceFile::parse. Analysis::update is removed; rebuild with Analysis::from_text. Document editing methods, EditError, DocumentOptions, SourceEncoding::encode, and UnmappableCharacter are removed; Document is read-only and from_bytes_with takes Option<SourceEncoding>.)
+- *(facade)* [**breaking**] collect parse diagnostics in the outcome (migration: bms::parse* take SyntaxOptions, ParseError no longer has a Diagnostic variant, and ErrorStrategy is no longer re-exported from the curated bms module.)
+- *(syntax)* [**breaking**] split syntax options from parse policy (migration: bmsrs_bms_syntax::ParseOptions is now SyntaxOptions; whole-document parser entry points take bmsrs_bms_parser::ParseOptions.)
+- *(parser,analysis)* [**breaking**] name layer diagnostics after their module (migration: BmsDiagnostic and BmsDiagnosticKind are renamed Diagnostic and DiagnosticKind; AnalysisDiagnostic is renamed Diagnostic; prelude::Diagnostic is now the parser wrapper, import bmsrs::pipeline::Diagnostic explicitly for the shared vocabulary.)
+- *(facade)* [**breaking**] collapse the parse entry points behind Input (migration: `bms::parse_bytes`, `parse_bytes_with`, and
+`parse_file` are removed; build an `Input` (`Input::text(text, format)`,)
+- *(parser)* [**breaking**] carry severity through the parse pipeline (migration: `BmsParseWarning` / `BmsParseWarningKind` are
+`BmsDiagnostic` / `BmsDiagnosticKind` with a `severity` field and the
+`Syntax` variant renamed `Cst`; `FailFast` fails only on error-severity
+diagnostics. The facade's `FromTextError`, `FromTextWarning`, and
+`ReplayParseError` are replaced by `ParseError { Diagnostic(BmsDiagnostic),
+Branch(BranchMismatch), Io(io::Error) }`; every `bms::parse*` entry
+returns `Result<Outcome<Bms, BmsDiagnostic>, ParseError>`.)
+- *(pipeline)* [**breaking**] make DiagnosticCode the only diagnostic vocabulary (migration: `syntax::DiagnosticKind` is removed in favour of)
 ## [0.0.3](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-analysis-v0.0.2...bmsrs-bms-analysis-v0.0.3) - 2026-11-22
 
 ### Bug Fixes

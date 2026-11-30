@@ -6,6 +6,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-chart-v0.0.3...bmsrs-chart-v0.0.4) - 2026-11-30
+
+### Bug Fixes
+
+- *(processor)* leave chart_name empty for BMS charts
+
+### Documentation
+
+- *(readme)* cite the KaleidBeat manual for the .bmc extension
+- *(player)* keep gauge and TOTAL policy in the consumer
+- *(chart)* align judge and total ownership notes
+- update diagnostic and chart boundary contracts
+- apply the three CodeRabbit findings on the prune
+- prune AGENTS.md and co-locate the boundary registers
+- refresh the release version and record the visibility rules
+
+### Features
+
+- *(chart)* group chart-level overlays in ChartDataOverlays
+- *(facade)* [**breaking**] accept Input on the BMSON entry points (migration: bmson::ParseError::Utf8 is replaced by Decode(TextDecodeError) and the enum is non_exhaustive with a new Format variant; SourceFormat::from_path now maps .json to Bmson.)
+
+### Refactoring
+
+- *(source)* [**breaking**] move the text layer to common and rename it bmsrs-source (migration: `bmsrs-bms-source` is now `bmsrs-source` at
+`common/source`. Replace `bmsrs_bms_source` with `bmsrs_source` and)
+- *(chart)* [**breaking**] remove try_map_events (migration: `ChartData::try_map_events` and `Chart::try_map_events`
+are removed. Call `try_filter_map_events` and return `Some` for every
+event to keep the extension-only mapping.)
+- *(source)* [**breaking**] drop incremental parsing and document editing (migration: IncrementalParser is removed; parse with SourceFile::parse. Analysis::update is removed; rebuild with Analysis::from_text. Document editing methods, EditError, DocumentOptions, SourceEncoding::encode, and UnmappableCharacter are removed; Document is read-only and from_bytes_with takes Option<SourceEncoding>.)
+- *(chart)* [**breaking**] own chart-level judge and total facts in ChartInfo
+- *(chart)* [**breaking**] reuse AssetPathError for unsafe paths
+- *(api)* [**breaking**] normalize facade diagnostics and chart boundaries (migration: curated parse/process return pipeline::Diagnostic; typed diagnostics and process warnings stay in raw; bmsrs::diagnostics is removed; ChartDataOverlays and the seven hint setters are replaced by ChartHints and ChartData::with_hints; Chart::new rejects non-finite metadata, non-finite JudgeRank events, and unsafe resource paths.)
+- *(facade)* [**breaking**] collect parse diagnostics in the outcome (migration: bms::parse* take SyntaxOptions, ParseError no longer has a Diagnostic variant, and ErrorStrategy is no longer re-exported from the curated bms module.)
+- *(chart)* [**breaking**] tighten damage and error invariants (migration: Damage::new returns Option<Self>, ChartDataError is now ChartError, and ProcessError is non-exhaustive.)
+- *(chart)* share the u32 index newtype boilerplate through a private macro
+- *(model)* [**breaking**] drop the Owned parameter duplicates (migration: OwnedExWavParams, OwnedExBmpParams, and OwnedSwBgaParams are removed; read ExWavParams, ExBmpParams, and SwBgaParams from bmsrs-bms-values instead.)
+- *(facade)* [**breaking**] collapse the parse entry points behind Input (migration: `bms::parse_bytes`, `parse_bytes_with`, and
+`parse_file` are removed; build an `Input` (`Input::text(text, format)`,)
+- *(chart)* [**breaking**] hide the SwBgaResourceId inner value (migration: read an `SwBgaResourceId` through `get()`,)
+- *(chart)* [**breaking**] remove the with_* setters that duplicate public fields (migration: construct `VideoAsset` through `VideoAsset::new` plus
+field assignment (or a struct literal) instead of `with_fps`,
+`with_colors`, and `with_delay_frames`; replace `Note::with_ext(x)` with
+`Note { ext: x, ..note }`.)
+- *(chart)* [**breaking**] put resolution second in TimingTrack::new (migration: `TimingTrack::new` now takes `(init_bpm, resolution,
+bpm_changes, stops)`; move the resolution argument from fourth to second.)
 ## [0.0.3](https://github.com/brightmeows/bmsrs/compare/bmsrs-chart-v0.0.2...bmsrs-chart-v0.0.3) - 2026-11-22
 
 ### Documentation
