@@ -6,6 +6,159 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.3...bmsrs-v0.0.4) - 2026-11-30
+
+### Bug Fixes
+
+- *(player)* [**breaking**] hold the first SPEED keyframe before it starts (migration: `Player::spacing_at_time` returns the first keyframe's
+rate before that keyframe instead of interpolating from 1.0. Charts
+whose first `#SPEED`/`SP` keyframe is not at time zero render their
+lead-in at that rate.)
+- *(analysis)* report channel group labels in docs
+- *(player)* correct exclusive delta bounds and collapsed progress
+- *(processor)* leave chart_name empty for BMS charts
+- *(processor)* warn on out-of-range VOLWAV instead of saturating silently
+- *(facade)* honor FailFast on the replay entry point
+- *(facade)* reject the Bmson source format on the BMS entry points
+- *(bmson-processor)* keep Hln through the LN hint conversion
+- *(facade)* re-export Outcome from both curated modules
+- *(facade)* re-export every type the curated signatures name
+- *(facade)* re-export DocumentOptions from the curated bms path
+
+### Documentation
+
+- *(readme)* cite the KaleidBeat manual for the .bmc extension
+- *(bmson-model)* state that a missing version means a v0.21 attempt
+- *(player)* keep gauge and TOTAL policy in the consumer
+- *(source)* describe the read-only document accurately
+- *(chart)* align judge and total ownership notes
+- update diagnostic and chart boundary contracts
+- *(agents)* require checking gh stack PR titles
+- *(agents)* require conventional commit titles on pull requests
+- record the naming rules, the parser entry table, and two deferred rows
+- correct stale passages found in the full read
+- *(syntax)* rename select_lines_with in the API notes
+- *(pipeline)* list ErrorStrategy and SourceFormat in the crate doc
+- apply the three CodeRabbit findings on the prune
+- prune AGENTS.md and co-locate the boundary registers
+- *(agents)* third revision of the interface rules
+- *(agents)* replace the free-function prohibition with a criterion
+- refresh the release version and record the visibility rules
+- record the interface-shape convention and the deferred input model
+- *(agents)* align the free-function exception list with reality
+
+### Features
+
+- *(bmson-model)* [**breaking**] parse JSON into the root schema with Bmson::from_json (migration: `bmsrs_bmson_model::BmsonError` gains a `Json` variant
+and `serde_json` is a regular dependency of `bmsrs-bmson-model`. The
+facade `bmson::ParseError::Json` is removed; match)
+- *(pipeline)* [**breaking**] add outcome error and diagnostic display (migration: Outcome::into_result returns OutcomeError<D> instead of Vec<D>; pipeline::Diagnostic gains a line field, so struct literals must add line: None or use Diagnostic::new.)
+- *(chart)* group chart-level overlays in ChartDataOverlays
+- *(facade)* [**breaking**] accept Input on the BMSON entry points (migration: bmson::ParseError::Utf8 is replaced by Decode(TextDecodeError) and the enum is non_exhaustive with a new Format variant; SourceFormat::from_path now maps .json to Bmson.)
+- *(bms)* add parse_with_rng and fix the first_branch contract
+
+### Other
+
+- bump serde_with
+- *(facade)* add the documentation package link
+
+### Refactoring
+
+- *(source)* [**breaking**] move the text layer to common and rename it bmsrs-source (migration: `bmsrs-bms-source` is now `bmsrs-source` at
+`common/source`. Replace `bmsrs_bms_source` with `bmsrs_source` and)
+- *(source)* stop re-exporting the UnitWidth scanning detail
+- *(bms-syntax)* [**breaking**] remove the LR2 lane shuffle from the random source (migration: `Lr2Mt19937::shuffle_key_table` is removed. Continue
+the generator with `get_rand` or `next_u32` to reproduce the lane option.)
+- *(pipeline)* [**breaking**] remove the Bmc source format label (migration: `SourceFormat::Bmc` is removed. A `.bmc` path yields)
+- *(chart)* [**breaking**] remove try_map_events (migration: `ChartData::try_map_events` and `Chart::try_map_events`
+are removed. Call `try_filter_map_events` and return `Some` for every
+event to keep the extension-only mapping.)
+- *(bms-processor)* [**breaking**] remove the asset probe from process (migration: `AssetLookup`, `Processor::process_with_assets`, the
+facade `bms::process_with_assets`, and `ProcessWarningKind::MissingAssetFile`
+are removed. Check declared paths against the file system in the consumer.)
+- *(player)* [**breaking**] drop viewport and keep the player a pure chart-time function (migration: `Viewport`, `VisibleNote`, `VisibleLongNote`, and
+`VisibleLine` are removed from `bmsrs_player`. Compute note deltas with)
+- *(prelude)* [**breaking**] keep only the common pipeline path (migration: prelude no longer exports advanced sidecars, layouts, branch-control types, hints, or encoding options. Import them from bms::, bmson::, chart::, or raw; the common Bms, Bmson, Input, Outcome, Chart, Event, Note, Player, and diagnostic types remain.)
+- *(source)* [**breaking**] drop incremental parsing and document editing (migration: IncrementalParser is removed; parse with SourceFile::parse. Analysis::update is removed; rebuild with Analysis::from_text. Document editing methods, EditError, DocumentOptions, SourceEncoding::encode, and UnmappableCharacter are removed; Document is read-only and from_bytes_with takes Option<SourceEncoding>.)
+- *(chart)* [**breaking**] own chart-level judge and total facts in ChartInfo
+- *(chart)* [**breaking**] reuse AssetPathError for unsafe paths
+- *(api)* [**breaking**] normalize facade diagnostics and chart boundaries (migration: curated parse/process return pipeline::Diagnostic; typed diagnostics and process warnings stay in raw; bmsrs::diagnostics is removed; ChartDataOverlays and the seven hint setters are replaced by ChartHints and ChartData::with_hints; Chart::new rejects non-finite metadata, non-finite JudgeRank events, and unsafe resource paths.)
+- *(facade)* [**breaking**] collect parse diagnostics in the outcome (migration: bms::parse* take SyntaxOptions, ParseError no longer has a Diagnostic variant, and ErrorStrategy is no longer re-exported from the curated bms module.)
+- *(syntax)* [**breaking**] split syntax options from parse policy (migration: bmsrs_bms_syntax::ParseOptions is now SyntaxOptions; whole-document parser entry points take bmsrs_bms_parser::ParseOptions.)
+- *(chart)* [**breaking**] tighten damage and error invariants (migration: Damage::new returns Option<Self>, ChartDataError is now ChartError, and ProcessError is non-exhaustive.)
+- *(model)* [**breaking**] require a non-zero position denominator (migration: Position::new takes NonZeroU32 for denom.)
+- *(values)* [**breaking**] hide BmsMessage address behind an accessor (migration: BmsMessage::addr is now a method; rebuild messages through BmsMessage::compose instead of mutating the field.)
+- *(pipeline)* [**breaking**] rename Outcome warnings to diagnostics (migration: Outcome::warnings is now Outcome::diagnostics, and Outcome::map_warnings is now Outcome::map_diagnostics.)
+- *(facade)* [**breaking**] drop the root re-export of the pipeline vocabulary (migration: bmsrs::Diagnostic, bmsrs::DiagnosticCode, bmsrs::Outcome, bmsrs::Severity, and bmsrs::SourceSpan are removed; use bmsrs::pipeline:: or the prelude.)
+- *(values)* [**breaking**] rename LnType to LnNotation to free the name (migration: LnType is renamed LnNotation and its Type1 and Type2 variants are Rdm and Mgq; BmsHeaderGameplay::LnType now carries an LnNotation.)
+- *(processor,writer,facade)* [**breaking**] name results and namespace types after their module (migration: BmsonProcessed, BmsonProcessWarning, and BmsonParseError lose their Bmson prefix; BmsProcessor and BmsonProcessor are Processor, BmsWriter is Writer, BmsLayout and BmsonLayout are Layout; prelude no longer exports the bmson Processed, ProcessWarning, ParseError, or Layout.)
+- *(parser,analysis)* [**breaking**] name layer diagnostics after their module (migration: BmsDiagnostic and BmsDiagnosticKind are renamed Diagnostic and DiagnosticKind; AnalysisDiagnostic is renamed Diagnostic; prelude::Diagnostic is now the parser wrapper, import bmsrs::pipeline::Diagnostic explicitly for the shared vocabulary.)
+- *(chart)* share the u32 index newtype boilerplate through a private macro
+- *(processor)* [**breaking**] carry the source key in missing-definition warnings (migration: ProcessWarningKind::Missing*Definition key fields are typed indices instead of u16; read the spelling through key.as_str().)
+- *(bmson-model)* [**breaking**] validate init_bpm on every schema conversion (migration: From<v1::Bmson> for Bmson and From<Bmson> for v1::Bmson are now TryFrom with UpgradeError; v0::TryFromV0Error is replaced by UpgradeError and BmsonError::V0Conversion by BmsonError::Upgrade.)
+- *(model)* [**breaking**] remove the unused implicit-subtitle parser (migration: Metadata::parse_implicit_subtitle is removed; split titles in the consumer if a player needs the behaviour.)
+- *(values)* [**breaking**] remove the unused TryUnwrap derive from BmsHeader (migration: BmsHeader::try_unwrap_* generated by derive_more::TryUnwrap are removed; match on the BmsHeader variant instead.)
+- *(model)* [**breaking**] drop the Owned parameter duplicates (migration: OwnedExWavParams, OwnedExBmpParams, and OwnedSwBgaParams are removed; read ExWavParams, ExBmpParams, and SwBgaParams from bmsrs-bms-values instead.)
+- *(facade)* [**breaking**] collapse the parse entry points behind Input (migration: `bms::parse_bytes`, `parse_bytes_with`, and
+`parse_file` are removed; build an `Input` (`Input::text(text, format)`,)
+- *(facade)* [**breaking**] mirror the directory tree in raw (migration: `raw::bmson_model` is `raw::bmson::model`,)
+- *(parser)* [**breaking**] carry severity through the parse pipeline (migration: `BmsParseWarning` / `BmsParseWarningKind` are
+`BmsDiagnostic` / `BmsDiagnosticKind` with a `severity` field and the
+`Syntax` variant renamed `Cst`; `FailFast` fails only on error-severity
+diagnostics. The facade's `FromTextError`, `FromTextWarning`, and
+`ReplayParseError` are replaced by `ParseError { Diagnostic(BmsDiagnostic),
+Branch(BranchMismatch), Io(io::Error) }`; every `bms::parse*` entry
+returns `Result<Outcome<Bms, BmsDiagnostic>, ParseError>`.)
+- *(processor)* [**breaking**] take layouts by value through process_with (migration: `BmsProcessor::process::<L>(bms)` becomes
+`process_with(bms, L)`; `BmsonProcessor::process::<L>(bmson)` becomes
+`process_with(bmson, L)`; `process_nkeys(bmson, keys)` becomes
+`process_with(bmson, GenericLayout::new(keys)?)`;)
+- *(parser)* [**breaking**] take ControlFlowRng in the parser and facade entry points (migration: `BmsParser::parse`, `parse_with`, `parse_document`, and
+`parse_document_with` take `&mut R` (`R: ControlFlowRng`) instead of a
+closure by value; pass `&mut |_| 1` or `&mut FirstBranch`. The facade's
+`parse_with`, `parse_with_recording`, and `parse_bytes_with` follow
+suit, `bms::parse_with_rng` is removed, and `ParseOptions::first_branch`
+is replaced by `bmsrs_bms_syntax::FirstBranch` (re-exported as)
+- *(syntax)* [**breaking**] move JavaRandom from the facade into the syntax crate (migration: `JavaRandom::choice` is gone; call)
+- *(syntax)* [**breaking**] replace the select_lines_* family with select_lines and replay_lines (migration: `SourceFile::select_lines(next)` becomes
+`select_lines(&mut rng, ControlFlowCompat::Ideal)` (a closure still
+works through the `ControlFlowRng` blanket impl);
+`select_lines_with_compat` and `select_lines_with_rng` merge into
+`select_lines`; `select_lines_with(selection)` is renamed
+`replay_lines(selection)`.)
+- *(syntax)* [**breaking**] implement ControlFlowRng for closures and add FirstBranch (migration: the trait gained a blanket implementation over
+closures, so a downstream `ControlFlowRng` impl for a closure type is
+no longer possible.)
+- *(bms-processor)* [**breaking**] stop exporting the internal LnMarker (migration: `bmsrs_bms_processor::LnMarker` is no longer public; it
+was an internal pairing input with no public use.)
+- *(bms-processor)* derive the standard traits on BmsProcessor
+- *(bmson-processor)* derive the standard traits on BmsonProcessor
+- *(player)* implement Debug for Player
+- *(chart)* [**breaking**] hide the SwBgaResourceId inner value (migration: read an `SwBgaResourceId` through `get()`,)
+- *(chart)* [**breaking**] remove the with_* setters that duplicate public fields (migration: construct `VideoAsset` through `VideoAsset::new` plus
+field assignment (or a struct literal) instead of `with_fps`,
+`with_colors`, and `with_delay_frames`; replace `Note::with_ext(x)` with
+`Note { ext: x, ..note }`.)
+- *(syntax)* [**breaking**] move the first branch selector onto ParseOptions (migration: `bmsrs::bms::first_branch` is removed; call)
+- *(pipeline)* [**breaking**] make DiagnosticCode the only diagnostic vocabulary (migration: `syntax::DiagnosticKind` is removed in favour of)
+- *(pipeline)* [**breaking**] split Diagnostic::new into required fields plus setters (migration: `Diagnostic::new` now takes `(severity, message)`; chain
+`with_span(span)` and `with_code(code)` for the optional fields.)
+- *(chart)* [**breaking**] put resolution second in TimingTrack::new (migration: `TimingTrack::new` now takes `(init_bpm, resolution,
+bpm_changes, stops)`; move the resolution argument from fourth to second.)
+- *(bmson-model)* [**breaking**] keep serde attribute helpers crate-private (migration: the six serde helper functions are no longer public
+in bmsrs-bmson-model; v0/v1/v2 data types and the facade parse entry
+points are unaffected.)
+- [**breaking**] route error strategy through ParseOptions (migration: parse_with, parse_bytes_with, and
+parse_with_recording lose the trailing ErrorStrategy parameter; set
+ParseOptions.error_strategy instead. ErrorStrategy is re-exported
+from the facade bms module as before.)
+- *(pipeline)* relocate ErrorStrategy next to the shared vocabulary
+- *(parser)* move tokenize_lines onto BmsParser
+
+### Testing
+
+- *(bms-syntax)* cover mixed line endings and UTF-16BE in the boundary contract
+- *(facade)* compile and pass the prelude test without the bmson feature
 ## [0.0.3](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.2...bmsrs-v0.0.3) - 2026-11-22
 
 ### Bug Fixes
