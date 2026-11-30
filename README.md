@@ -35,6 +35,7 @@ dialect metadata and source structures.
 | BMS commands and channels | [BMS command memo](https://hitkey.nekokan.dyndns.info/cmdsJP.htm) |
 | BMSON schemas | [BMSON specification](https://bmson-spec.readthedocs.io/) and [bmson/bmson](https://github.com/bmson/bmson) |
 | beatoraja extensions | [beatoraja](https://github.com/exch-bms2/beatoraja) |
+| `.bmc` extension | [KaleidBeat releases](https://github.com/curecoma/KaleidBeat-releases); the manual documents `.bmc` as the recommended marker for dialect charts. bmsrs parses it as `SourceFormat::Bms` and detects the dialect from content |
 | KaleidBeat dialect | [KaleidBeat releases](https://github.com/curecoma/KaleidBeat-releases); the manual is `KaleidBeat/documents/format-header.html`, `format-channel.html`, and `format-bmd.html` inside the release archive |
 | KaleidBeat secondary contract | [bmz-player `docs/kaleid.md`](https://github.com/hyrorre/bmz-player/blob/main/docs/kaleid.md) |
 
