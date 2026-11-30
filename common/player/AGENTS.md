@@ -50,7 +50,8 @@ During a STOP, `current_time()` keeps flowing while ticks freeze. Use
 | `NotePoint` is descriptive | `Normal + Release` is a release keysound/BSS marker; `Long + Release` is an MSS endpoint. The caller decides with its Ln/Cn/Hcn policy. There is no `notes_for_judgement` |
 | Visibility is scroll-domain | Never convert a time window to a tick range for visibility. During a STOP, future notes stay frozen on screen; `scroll_position_at_f64` and `spacing_at_time` are the inputs |
 | Scroll delta is signed | `scroll_delta(cursor, tick)` is negative for notes below the judgment line; during reverse-scroll sections future notes approach from below, so a renderer that clips to `0..max` misses them by design |
-| SPEED is time-interpolated | Keyframes store wall-clock time; before the first keyframe, interpolate from 1.0 at time zero |
+| SPEED is time-interpolated | Keyframes store wall-clock time; before the first keyframe the first rate holds (Bemuse `#SPEED` and bmspec). beatoraja interpolates from 1.0 at time zero, deliberately not followed |
+| SPEED is a factor, not a position | `spacing_at_time` returns a multiplier; the renderer combines it with `scroll_position_at_f64`. The crate does not integrate spacing into a position |
 | `events_in_time_range` is exact | It maps to a coarse tick range, then filters by `tick_to_duration(event.tick())` in `[start, end)` |
 | `events_in_range` handles `u64::MAX` | Bound matching uses `partition_point` directly, not `end_tick = u64::MAX` |
 | `Player::new` consumes the chart | `into_chart()` returns the validated chart |

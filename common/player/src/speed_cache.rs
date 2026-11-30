@@ -55,9 +55,16 @@ impl SpeedCache {
 
     /// Return the interpolated spacing multiplier at `time`.
     ///
-    /// With no keyframes, returns `1.0`. Before the first keyframe, interpolates
-    /// from `1.0` at time zero, matching beatoraja. After the last keyframe,
-    /// returns the last keyframe's spacing.
+    /// The spacing is a factor, not a position: a renderer combines it with its
+    /// own scroll geometry. With no keyframes, returns `1.0`. Before the first
+    /// keyframe, returns the first keyframe's spacing, matching Bemuse (the
+    /// `#SPEED` extension author) and bmspec: the notechart has not asked for
+    /// any other spacing yet. After the last keyframe, returns the last
+    /// keyframe's spacing.
+    ///
+    /// beatoraja instead interpolates from `1.0` at time zero. That divergence
+    /// is deliberate: the `KaleidBeat` manual documents `#SPEED` as Bemuse-compatible, and
+    /// the dialect this crate follows is the Bemuse one.
     pub fn spacing_at_time(&self, time: Duration) -> f64 {
         let Some(first) = self.keyframes.first() else {
             return 1.0;
@@ -76,8 +83,7 @@ impl SpeedCache {
                 interpolate(previous.time, previous.rate, next.time, next.rate, time)
             }
             (Some(previous), None) => previous.rate,
-            (None, Some(next)) => interpolate(Duration::ZERO, 1.0, next.time, next.rate, time),
-            (None, None) => first.rate,
+            (None, _) => first.rate,
         }
     }
 }
@@ -125,13 +131,14 @@ mod tests {
     }
 
     #[test]
-    fn before_first_keyframe_interpolates_from_one() {
+    fn before_first_keyframe_holds_the_first_rate() {
         let timing = make_timing();
         let events = make_speed_events(&[(480, 0.5)]);
         let cache = SpeedCache::build(&events, &timing);
 
-        // tick 240 is 0.5s at 120 BPM; the keyframe is 1.0s.
-        assert!((cache.spacing_at_time(Duration::from_secs_f64(0.5)) - 0.75).abs() < 1e-9);
+        // tick 240 is 0.5s at 120 BPM; the keyframe is 1.0s. Bemuse and
+        // bmspec keep the first keyframe's rate before it starts.
+        assert!((cache.spacing_at_time(Duration::from_secs_f64(0.5)) - 0.5).abs() < 1e-9);
     }
 
     #[test]
