@@ -503,6 +503,13 @@ impl Bmson {
     /// the legacy types as written deserialize into [`v0::Bmson`] or
     /// [`v1::Bmson`] directly.
     ///
+    /// A document with no `"version"` field is tried as v0.21: the legacy
+    /// schema has no version field, and bmspec leaves this case to the
+    /// implementation's default format, which for this crate is the v0.21
+    /// attempt. A document that is neither v0.21 nor carries a version fails
+    /// as [`BmsonError::Json`] with the v0.21 field error, not as an unknown
+    /// version.
+    ///
     /// # Example
     ///
     /// ```rust
