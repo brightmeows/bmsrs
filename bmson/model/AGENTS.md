@@ -14,7 +14,9 @@ re-exported from the root; v2 types live at the crate root.
 
 `DetectedVersion::detect(json)` returns a `DetectedVersion` (V0/V1/V2) by scanning
 the JSON `"version"` field. The implementation is lightweight and does not need
-`serde_json`.
+`serde_json`. A document with no `"version"` field is V0: bmspec leaves that
+case to the implementation's default format, and the v0.21 attempt is this
+crate's default.
 
 ## Parsing
 

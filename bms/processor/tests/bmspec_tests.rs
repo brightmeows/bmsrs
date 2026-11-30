@@ -850,9 +850,10 @@ fn bmspec_6_speed_interpolation() {
     );
     let player = Player::new(chart);
 
-    // Before the first keyframe: 1.0 (default).
+    // Before the first keyframe: the first keyframe's rate holds, matching
+    // Bemuse and bmspec. The first keyframe is tick 960 at 0.5.
     assert!(
-        (player.spacing_at_time(player.tick_to_duration(0)) - 1.0).abs() < 1e-9,
+        (player.spacing_at_time(player.tick_to_duration(0)) - 0.5).abs() < 1e-9,
         "before first kf"
     );
 
