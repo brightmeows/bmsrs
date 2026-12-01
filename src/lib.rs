@@ -44,8 +44,7 @@ pub mod bms {
     pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
     pub use processor::{
-        BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError,
-        Processed,
+        BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError, Processed,
     };
 
     /// Every BMS mode family: the [`Layout`] trait
