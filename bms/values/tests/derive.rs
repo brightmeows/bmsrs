@@ -256,3 +256,42 @@ fn literal_display_first_token() {
     assert_eq!(TestMode::Two.to_string(), "2");
     assert_eq!(TestMode::SinglePlay.to_string(), "SP");
 }
+
+// Dispatch mode: no `#[bms_token]`, every variant a single-field tuple, and
+// one `#[bms_fallback]` variant that captures what dispatch misses.
+#[derive(Debug, Clone, PartialEq, BmsTokenAttr)]
+enum DispatchWithFallback<'a> {
+    Inner(SimpleHeaders<'a>),
+    #[bms_fallback]
+    Captured(BmsHeaderFallback),
+}
+
+#[test]
+fn dispatch_format_header_forwards_inner_and_fallback() {
+    let inner = DispatchWithFallback::Inner(SimpleHeaders::Title("My Song"));
+    assert_eq!(
+        inner.format_header(),
+        ("#TITLE".to_owned(), "My Song".to_owned())
+    );
+
+    let captured = DispatchWithFallback::Captured(BmsHeaderFallback {
+        command: "MYEXT".to_owned(),
+        value: "42".to_owned(),
+    });
+    assert_eq!(
+        captured.format_header(),
+        ("MYEXT".to_owned(), "42".to_owned())
+    );
+}
+
+#[test]
+fn dispatch_try_match_header_skips_the_fallback_variant() {
+    let miss = DispatchWithFallback::try_match_header("MYEXT", "42").unwrap();
+    assert_eq!(miss, None);
+
+    let hit = DispatchWithFallback::try_match_header("TITLE", "x").unwrap();
+    assert_eq!(
+        hit,
+        Some(DispatchWithFallback::Inner(SimpleHeaders::Title("x")))
+    );
+}

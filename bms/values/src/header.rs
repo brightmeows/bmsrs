@@ -87,6 +87,19 @@ pub struct BmsHeaderFallback {
     pub value: String,
 }
 
+impl BmsHeaderFallback {
+    /// Return the captured `(command, value)` pair.
+    ///
+    /// Mirrors the derive-generated `format_header` on the domain enums, so
+    /// the dispatch enum forwards every variant through the same method.
+    /// The command carries no `#` / `%` prefix: the fallback stores the raw
+    /// name after the prefix was consumed at parse time.
+    #[must_use]
+    pub fn format_header(&self) -> (String, String) {
+        (self.command.clone(), self.value.clone())
+    }
+}
+
 /// Parse a single header line into a `BmsHeader`.
 ///
 /// `prefixes` controls which leading characters are recognized as header
