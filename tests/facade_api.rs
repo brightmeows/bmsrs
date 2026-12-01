@@ -91,7 +91,7 @@ fn bmson_parse_and_process_return_outcomes() {
 
 #[cfg(feature = "bmson")]
 #[test]
-fn bmson_parse_file_reads_chart_from_path() {
+fn bmson_parse_reads_chart_from_a_bmson_path() {
     let path = std::env::temp_dir().join(format!("bmsrs-facade-test-{}.bmson", std::process::id()));
     let json = r#"{
         "version": "2.0.0",
@@ -100,7 +100,7 @@ fn bmson_parse_file_reads_chart_from_path() {
         "chart_data": {"init_bpm": 120}
     }"#;
     std::fs::write(&path, json).expect("write fixture");
-    let bmson = bmsrs::bmson::parse_file(&path).expect("valid BMSON file");
+    let bmson = bmsrs::bmson::parse(&path).expect("valid BMSON file");
     std::fs::remove_file(&path).expect("remove fixture");
     assert_eq!(bmson.song_info.title, "T");
 }
@@ -503,9 +503,9 @@ fn bmson_v1_zero_init_bpm_fails_at_parse_like_v0() {
 fn bmson_parse_reads_a_json_path_through_input() {
     use bmsrs::bmson::Input;
 
-    // `.json` was never a BMS text extension; it now selects the BMSON
-    // format so parse_file can be a thin wrapper over parse(Input::file).
-    // The leading BOM is stripped by the lossless document.
+    // `.json` was never a BMS text extension; it selects the BMSON format
+    // through Input::file. The leading BOM is stripped by the lossless
+    // document.
     let name = [
         "bmsrs-facade-json-",
         &std::process::id().to_string(),
@@ -524,7 +524,7 @@ fn bmson_parse_reads_a_json_path_through_input() {
     std::fs::remove_file(&path).expect("remove fixture");
     assert_eq!(bmson.song_info.title, "T");
 
-    // parse_file is the same call with the path wrapped for the caller.
+    // A path converts to Input::file, so the same call takes it directly.
     let file_name = [
         "bmsrs-facade-json-file-",
         &std::process::id().to_string(),
@@ -533,7 +533,7 @@ fn bmson_parse_reads_a_json_path_through_input() {
     .concat();
     let file_path = std::env::temp_dir().join(file_name);
     std::fs::write(&file_path, "{\"version\":\"2.0.0\"}").expect("write fixture");
-    let result = bmsrs::bmson::parse_file(&file_path);
+    let result = bmsrs::bmson::parse(&file_path);
     std::fs::remove_file(&file_path).expect("remove fixture");
     // The `.json` extension passed the format gate; a bare version object
     // fails later as JSON, not as Format.
