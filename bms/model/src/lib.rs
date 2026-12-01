@@ -82,7 +82,9 @@ pub struct Bms {
     pub messages: messages::Messages,
     /// `KaleidBeat` runtime conditional blocks (dialect extension).
     pub conditional: Vec<conditional::ConditionalBlock>,
-    /// Unrecognized or engine-specific header commands.
+    /// Unrecognized or engine-specific header commands as
+    /// `(command token, value)` pairs in source order. The command token keeps
+    /// its `#` / `%` prefix so the writer reproduces the original line.
     pub fallback_headers: Vec<(String, String)>,
 }
 
@@ -234,9 +236,7 @@ impl Bms {
             BmsHeader::Display(d) => self.display.apply(d),
             BmsHeader::ControlFlow(_) | BmsHeader::Conditional(_) => { /* structural, handled elsewhere */
             }
-            BmsHeader::Fallback(f) => self
-                .fallback_headers
-                .push((f.command.clone(), f.value.clone())),
+            BmsHeader::Fallback(f) => self.fallback_headers.push(f.format_header()),
         }
     }
 }

@@ -275,12 +275,13 @@ fn dispatch_format_header_forwards_inner_and_fallback() {
     );
 
     let captured = DispatchWithFallback::Captured(BmsHeaderFallback {
+        prefix: '#',
         command: "MYEXT".to_owned(),
         value: "42".to_owned(),
     });
     assert_eq!(
         captured.format_header(),
-        ("MYEXT".to_owned(), "42".to_owned())
+        ("#MYEXT".to_owned(), "42".to_owned())
     );
 }
 
