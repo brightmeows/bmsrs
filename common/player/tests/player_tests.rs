@@ -843,3 +843,55 @@ fn player_long_note_body_crosses_line_in_reverse_section() {
     let end = player.scroll_delta(cursor, 960.0);
     assert!(start > 0.0 && end < 0.0, "start {start}, end {end}");
 }
+
+/// A note extension that overrides every `NoteExt` accessor.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct FullExt {
+    volume: Option<i8>,
+    pan: Option<i8>,
+    ln_type: Option<bmsrs_chart::LnTypeHint>,
+}
+
+impl bmsrs_chart::NoteExt for FullExt {
+    fn volume(&self) -> Option<i8> {
+        self.volume
+    }
+
+    fn pan(&self) -> Option<i8> {
+        self.pan
+    }
+
+    fn ln_type_hint(&self) -> Option<bmsrs_chart::LnTypeHint> {
+        self.ln_type
+    }
+}
+
+#[test]
+fn note_ref_carries_every_ext_accessor() {
+    // `NotePoint` is the only polymorphic read site: whatever the trait
+    // exposes must reach the renderer through `NoteRef::point`.
+    let event: Event<FullExt> = Event::new(
+        480,
+        EventKind::Note(Note {
+            side: NoteSide::P1,
+            lane: key(1),
+            kind: NoteKind::Normal,
+            role: NoteRole::Normal,
+            audio: NoteAudio::none(),
+            ext: FullExt {
+                volume: Some(-50),
+                pan: Some(100),
+                ln_type: Some(bmsrs_chart::LnTypeHint::Cn),
+            },
+        }),
+    );
+    let data = ChartData::new(120.0, 240, vec![event], vec![]).unwrap();
+    let chart = Chart::new(SongInfo::default(), ChartInfo::default(), data).unwrap();
+    let player = Player::new(chart);
+
+    let note = player.note(bmsrs_player::NoteId::new(0)).expect("one note");
+    let point = note.point();
+    assert_eq!(point.volume, Some(-50));
+    assert_eq!(point.pan, Some(100));
+    assert_eq!(point.ln_type_hint, Some(bmsrs_chart::LnTypeHint::Cn));
+}

@@ -77,14 +77,32 @@ impl BmsHeader {
 
 /// Fallback type for unrecognized header commands.
 ///
-/// Captures the raw command name and value so downstream consumers (parsers,
-/// tools) can handle engine extensions the tokenizer does not know.
+/// Captures the prefix character, the raw command name, and the value so
+/// downstream consumers (parsers, tools) can handle engine extensions the
+/// tokenizer does not know, and so the writer reproduces the original token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BmsHeaderFallback {
-    /// Raw command name as it appears in the file (for example, `"MYEXT"`).
+    /// Header prefix the line was written with (`#` or `%`).
+    pub prefix: char,
+    /// Raw command name after the prefix (for example, `"MYEXT"`).
     pub command: String,
     /// Value after the space separator.
     pub value: String,
+}
+
+impl BmsHeaderFallback {
+    /// Return the `(command, value)` pair with the prefix restored.
+    ///
+    /// Mirrors the derive-generated `format_header` on the domain enums, so
+    /// the dispatch enum forwards every variant through the same method and
+    /// every variant comes back with its `#` / `%` prefix.
+    #[must_use]
+    pub fn format_header(&self) -> (String, String) {
+        (
+            format!("{}{}", self.prefix, self.command),
+            self.value.clone(),
+        )
+    }
 }
 
 /// Parse a single header line into a `BmsHeader`.
@@ -170,6 +188,7 @@ fn parse_header_line(line: &str, prefixes: &[char]) -> Result<Option<BmsHeader>,
         && !command.eq_ignore_ascii_case("EMAIL")
     {
         return Ok(Some(BmsHeader::Fallback(BmsHeaderFallback {
+            prefix,
             command: command.to_owned(),
             value: value.to_owned(),
         })));
@@ -184,6 +203,7 @@ fn parse_header_line(line: &str, prefixes: &[char]) -> Result<Option<BmsHeader>,
 
     // No match: use the fallback.
     Ok(Some(BmsHeader::Fallback(BmsHeaderFallback {
+        prefix,
         command: command.to_owned(),
         value: value.to_owned(),
     })))

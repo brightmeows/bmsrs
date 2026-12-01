@@ -115,9 +115,12 @@ impl<T, C: CustomEvent> EventKind<T, C> {
     /// variant as-is.
     ///
     /// Changes the event's [`CustomEvent`] type parameter while keeping non-
-    /// `Custom` variants unchanged. Typical use: dropping engine-specific custom
-    /// events to convert `Chart<T, BmsCustomEvent>` into
-    /// `Chart<T, NoCustomEvent>`.
+    /// `Custom` variants unchanged. The closure runs only for the `Custom`
+    /// variant; every other variant passes through without calling it. A caller
+    /// that has no custom payload of its own uses [`NoCustomEvent`] as `D`
+    /// rather than inventing a placeholder variant inside its own event type.
+    /// Typical use: dropping engine-specific custom events to convert
+    /// `Chart<T, BmsCustomEvent>` into `Chart<T, NoCustomEvent>`.
     ///
     /// # Example
     ///
@@ -125,6 +128,7 @@ impl<T, C: CustomEvent> EventKind<T, C> {
     /// use bmsrs_chart::{EventKind, NoCustomEvent};
     ///
     /// let kind: EventKind<(), NoCustomEvent> = EventKind::Bar;
+    // Bar is not Custom: the closure never runs and Bar comes back unchanged.
     /// let mapped = kind.map_custom(|_| NoCustomEvent);
     /// assert!(matches!(mapped, EventKind::Bar));
     /// ```
@@ -151,8 +155,9 @@ impl<T, C: CustomEvent> EventKind<T, C> {
     /// other variant as-is.
     ///
     /// Changes the event's [`NoteExt`] type parameter while keeping non-`Note`
-    /// variants unchanged. Typical use: erasing BMSON extension data to convert
-    /// `Chart<BmsonNoteExt>` into `Chart<()>`.
+    /// variants unchanged. The closure runs only for the `Note` variant; every
+    /// other variant passes through without calling it. Typical use: erasing
+    /// BMSON extension data to convert `Chart<BmsonNoteExt>` into `Chart<()>`.
     ///
     /// # Example
     ///
@@ -299,8 +304,23 @@ impl<T: NoteExt, C: CustomEvent> Event<T, C> {
 
 /// Trait for format-specific per-note extension data.
 ///
+/// Every accessor defaults to `None`, so a format that lacks a concept
+/// implements nothing. The player copies these values into
+/// `NotePoint`, which is the only polymorphic read site: a field the trait
+/// does not expose is invisible through `NoteRef`.
+///
 /// The built-in `()` implements this trait at zero cost.
 pub trait NoteExt: Clone + Debug + PartialEq + Eq + Default {
+    /// Per-note volume override (percentage), if the format provides one.
+    fn volume(&self) -> Option<i8> {
+        None
+    }
+
+    /// Per-note pan override, if the format provides one.
+    fn pan(&self) -> Option<i8> {
+        None
+    }
+
     /// Per-note long-note type override, if the format provides one.
     fn ln_type_hint(&self) -> Option<LnTypeHint> {
         None

@@ -540,8 +540,8 @@ fn empty_input() {
 fn unknown_header_fallback() {
     let bms = parse("#MYEXT abc123\n#UNKNOWN value");
     assert_eq!(bms.fallback_headers.len(), 2);
-    assert_eq!(bms.fallback_headers[0], ("MYEXT".into(), "abc123".into()));
-    assert_eq!(bms.fallback_headers[1], ("UNKNOWN".into(), "value".into()));
+    assert_eq!(bms.fallback_headers[0], ("#MYEXT".into(), "abc123".into()));
+    assert_eq!(bms.fallback_headers[1], ("#UNKNOWN".into(), "value".into()));
 }
 
 #[test]
@@ -782,7 +782,7 @@ fn parse_with_string_container() {
         Some("kick.wav")
     );
     assert_eq!(bms.fallback_headers.len(), 1);
-    assert_eq!(bms.fallback_headers[0], ("MYEXT".into(), "abc123".into()));
+    assert_eq!(bms.fallback_headers[0], ("#MYEXT".into(), "abc123".into()));
 }
 
 #[test]
@@ -1022,7 +1022,7 @@ fn fallback_headers_stored() {
     assert_eq!(bms.fallback_headers.len(), 1);
     assert_eq!(
         bms.fallback_headers[0],
-        ("MYEXT".to_owned(), "abc123".to_owned())
+        ("#MYEXT".to_owned(), "abc123".to_owned())
     );
 }
 

@@ -107,6 +107,17 @@ fn fallback_headers_are_preserved_in_order() {
 }
 
 #[test]
+fn percent_fallback_headers_keep_their_prefix() {
+    // Only %URL and %EMAIL are BMS headers; any other `%` command is an
+    // engine extension and must come back with its `%`, not as a `#` line.
+    let text = "%CUSTOM x\n#TITLE T\n";
+    let bms = parse(text);
+    let written = Writer::write(&bms);
+    assert!(written.contains("%CUSTOM x"), "{written}");
+    assert!(!written.contains("#CUSTOM"), "{written}");
+}
+
+#[test]
 fn stp_events_are_written_with_position() {
     let text = "#TITLE S\n#STP 001.250 500\n";
     let bms = parse(text);

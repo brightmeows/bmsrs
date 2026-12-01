@@ -44,8 +44,7 @@ pub mod bms {
     pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
     pub use processor::{
-        BmsAudio, BmsGameplay, BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError,
-        Processed,
+        BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError, Processed,
     };
 
     /// Every BMS mode family: the [`Layout`] trait
@@ -407,21 +406,6 @@ pub mod bmson {
     /// or version is invalid.
     pub fn parse_slice(bytes: &[u8]) -> Result<model::Bmson, ParseError> {
         parse(Input::bytes(bytes, SourceFormat::Bmson))
-    }
-
-    /// Read the BMSON file at `path` and parse it, upgrading v0/v1 to the
-    /// root v2 schema.
-    ///
-    /// [`parse`] with [`Input::file`]; a `.bmson` or `.json` extension
-    /// selects the format and any other extension fails with
-    /// [`ParseError::Format`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ParseError`] when reading fails or when the bytes, JSON,
-    /// or version is invalid.
-    pub fn parse_file(path: impl AsRef<std::path::Path>) -> Result<model::Bmson, ParseError> {
-        parse(Input::file(path.as_ref()))
     }
 
     /// Convert `Bmson` to a format-agnostic chart with the default layout.

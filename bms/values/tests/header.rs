@@ -1173,6 +1173,7 @@ fn parse_unknown_header() {
     assert_eq!(
         result,
         BmsHeader::Fallback(BmsHeaderFallback {
+            prefix: '#',
             command: "MYEXT".to_owned(),
             value: "abc123".to_owned(),
         })
@@ -1187,9 +1188,33 @@ fn parse_unknown_percent_header() {
     assert_eq!(
         result,
         BmsHeader::Fallback(BmsHeaderFallback {
+            prefix: '%',
             command: "CUSTOM".to_owned(),
             value: "x".to_owned(),
         })
+    );
+}
+
+#[test]
+fn format_header_forwards_domain_and_fallback() {
+    // A domain variant forwards to the sub-enum's derive-generated
+    // `format_header`, which keeps the `#` prefix.
+    let known = bmsrs_bms_values::BmsHeader::parse("#TITLE My Song", &['#', '%'])
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        known.format_header(),
+        ("#TITLE".to_owned(), "My Song".to_owned())
+    );
+
+    // The fallback variant formats its own captured pair with the prefix
+    // restored, so every variant comes back with its `#`.
+    let unknown = bmsrs_bms_values::BmsHeader::parse("#MYEXT abc123", &['#', '%'])
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        unknown.format_header(),
+        ("#MYEXT".to_owned(), "abc123".to_owned())
     );
 }
 

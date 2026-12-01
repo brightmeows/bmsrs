@@ -54,7 +54,7 @@ use crate::slice::slice_channel;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BmsonNoteExt {
     /// Note volume (percentage, DJ.NEXT extension).
-    pub vol: Option<i8>,
+    pub volume: Option<i8>,
     /// Note pan (DJ.NEXT extension).
     pub pan: Option<i8>,
     /// Per-note LN type hint; both beatoraja `t` and bmson v2 `ln_type_hint`
@@ -67,6 +67,14 @@ pub struct BmsonNoteExt {
 }
 
 impl NoteExt for BmsonNoteExt {
+    fn volume(&self) -> Option<i8> {
+        self.volume
+    }
+
+    fn pan(&self) -> Option<i8> {
+        self.pan
+    }
+
     fn ln_type_hint(&self) -> Option<LnTypeHint> {
         self.ln_type_hint
     }
@@ -732,7 +740,7 @@ fn build_timing(
 /// Build [`BmsonNoteExt`] from a BMSON [`NoteEvent`](bmsrs_bmson_model::NoteEvent).
 fn build_note_ext(ne: &bmsrs_bmson_model::NoteEvent) -> BmsonNoteExt {
     BmsonNoteExt {
-        vol: ne.vol,
+        volume: ne.vol,
         pan: ne.pan,
         ln_type_hint: ne
             .t
