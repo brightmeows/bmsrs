@@ -299,8 +299,23 @@ impl<T: NoteExt, C: CustomEvent> Event<T, C> {
 
 /// Trait for format-specific per-note extension data.
 ///
+/// Every accessor defaults to `None`, so a format that lacks a concept
+/// implements nothing. The player copies these values into
+/// `NotePoint`, which is the only polymorphic read site: a field the trait
+/// does not expose is invisible through `NoteRef`.
+///
 /// The built-in `()` implements this trait at zero cost.
 pub trait NoteExt: Clone + Debug + PartialEq + Eq + Default {
+    /// Per-note volume override (percentage), if the format provides one.
+    fn volume(&self) -> Option<i8> {
+        None
+    }
+
+    /// Per-note pan override, if the format provides one.
+    fn pan(&self) -> Option<i8> {
+        None
+    }
+
     /// Per-note long-note type override, if the format provides one.
     fn ln_type_hint(&self) -> Option<LnTypeHint> {
         None
