@@ -7,12 +7,13 @@
 //! |---|---|---|
 //! | **Command** | A variant has `#[bms_token("#...")]` | `try_match_header` + `format_header` |
 //! | **Literal** | A variant has `#[bms_token("0")]` | `FromStr` + `Display` |
-//! | **Dispatch** | No `#[bms_token]`, all variants are single-field tuple variants | `BmsHeader::try_match_header` |
+//! | **Dispatch** | No `#[bms_token]`, all variants are single-field tuple variants | `BmsHeader::try_match_header` + `format_header` |
 //!
 //! In dispatch mode, variants marked `#[bms_fallback]` (the catch-all
-//! `Fallback` variant) are excluded from forwarding. In command mode,
-//! `#[bms_fallback]` makes a parse failure return `Ok(None)` (falling through
-//! to `BmsHeaderFallback`) instead of `Err`.
+//! `Fallback` variant) are excluded from `try_match_header` forwarding but
+//! still forward `format_header`, because they carry a captured command and
+//! value. In command mode, `#[bms_fallback]` makes a parse failure return
+//! `Ok(None)` (falling through to `BmsHeaderFallback`) instead of `Err`.
 //! Variants marked `#[doc(hidden)]` are skipped entirely (phantom variants).
 //!
 //! When a command field's type is `String`, it is parsed through an owned

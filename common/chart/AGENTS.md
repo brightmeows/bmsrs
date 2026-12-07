@@ -94,7 +94,7 @@ queries.
 | `TextDisplay` carries its body | the resolved text travels in the event (`Arc<str>`); an empty string clears the display; `text_index` no longer exists |
 | `ChartInfo.swbga_resources` | key-bound BGA animation definitions (`#SWBGAxx`); `BmsCustomEvent::BgaKeyBound.swbga_id` indexes this table, and pattern frames reference `bga_resources` (`None` is a blank frame) |
 | `ChartData::with_start_margin` | shifts the chart so the first judgeable note lands at least `margin` after tick 0 (beatoraja `setStartNoteTime`); the leading bar line stays at tick 0, and late-enough charts return unchanged |
-| `NoteExt` LN hint accessors | `ln_type_hint`/`ln_judge_hint`/`ln_life_hint` default to `None`; BMSON overrides them per note |
+| `NoteExt` per-note accessors | `volume`/`pan`/`ln_type_hint`/`ln_judge_hint`/`ln_life_hint` default to `None`; BMSON overrides all five per note. The player copies them into `NotePoint`, so a field the trait does not expose is invisible through `NoteRef` |
 | Chart-level judge/life facts | owned only by `ChartInfo`; `ChartHints` no longer duplicates them |
 | `ChartInfo.key_count` | total playable keys; `None` means not provided or not inferable |
 | `ChartInfo.subartists` / `title_image` | aligned with BMSON v2's chart-level ownership; BMS `#SUBARTIST` also maps to `subartists` |
