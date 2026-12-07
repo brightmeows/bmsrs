@@ -10,10 +10,10 @@ and `bmsrs-pipeline` holds the shared vocabulary. The root crate is a
 re-export facade. `README.md` carries the crate table and the pipeline, and
 each crate's crate-level doc states its role.
 
-> **Release status**: `0.0.3` is released; the project is pre-1.0. All public
-> interfaces may change at any time and semver compatibility does not apply.
-> Cross-crate architectural changes and breaking API changes only require
-> confirmation from the user.
+> **Release status**: the project is pre-1.0. All public interfaces may
+> change at any time and semver compatibility does not apply. Cross-crate
+> architectural changes and breaking API changes only require confirmation
+> from the user.
 
 `bms-lsp` lives in a separate repository:
 <https://github.com/brightmeows/bms-lsp>. It pins this workspace's
