@@ -25,7 +25,7 @@ pub fn write_headers(bms: &Bms) -> Vec<String> {
     visual(&bms.visual, &mut out);
     kaleid(&bms.kaleid, &mut out);
     for (key, value) in &bms.fallback_headers {
-        out.push(format!("#{key} {value}"));
+        out.push(format!("{key} {value}"));
     }
     stp(&bms.messages.stp_events, &mut out);
     out

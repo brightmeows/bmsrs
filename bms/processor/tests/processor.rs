@@ -477,31 +477,6 @@ fn process_applies_path_wav_to_audio_asset() {
 }
 
 #[test]
-fn process_preserves_bms_audio_sidecar() {
-    let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.cdda = Some("5".to_owned());
-    bms.audio.path_wav = Some("snd".to_owned());
-
-    let processed = Processor::process_with(&bms, Bme).unwrap().value;
-
-    assert_eq!(processed.audio.cdda.as_deref(), Some("5"));
-    assert_eq!(processed.audio.path_wav.as_deref(), Some("snd"));
-}
-
-#[test]
-fn process_preserves_bms_gameplay_sidecar() {
-    let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.option = vec!["774:HI-SPEED_x1.00".parse().unwrap()];
-
-    let processed = Processor::process_with(&bms, Bme).unwrap().value;
-
-    assert_eq!(processed.gameplay.option.len(), 1);
-    assert_eq!(processed.gameplay.option[0].raw(), "774:HI-SPEED_x1.00");
-}
-
-#[test]
 fn process_default_detects_oct_fp_layout() {
     let mut bms = Bms::default();
     bms.timing.bpm = Some(120.0);
@@ -1622,7 +1597,7 @@ fn kaleid_declarations_and_objects_survive_writer_roundtrip() {
 }
 
 #[test]
-fn kaleid_option_words_create_a_sidecar() {
+fn kaleid_option_words_alone_stay_out_of_the_kaleid_sidecar() {
     use bmsrs_bms_values::BmsOptionWord;
 
     let bms = parse_text("#OPTION CONSTANT FORECAST\n");
@@ -1631,7 +1606,7 @@ fn kaleid_option_words_create_a_sidecar() {
         .value;
     assert!(processed.kaleid.is_none());
     assert_eq!(
-        processed.gameplay.option[0].words(),
+        bms.gameplay.option[0].words(),
         &[BmsOptionWord::Constant, BmsOptionWord::Forecast]
     );
 }

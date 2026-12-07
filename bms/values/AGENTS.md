@@ -25,6 +25,7 @@ command match falls through to `BmsHeaderFallback`; a failed value parse gives
 | The `#` and `%` prefixes are supplied by the caller | The caller passes the default `['#', '%']` |
 | Value types are owned | Single-line entry points do not borrow input, which simplifies cross-layer passing |
 | Line spans | `BmsMessage.span` is set by the parser; single-line parsing leaves it `None` |
+| Fallback keeps the prefix | `BmsHeaderFallback.prefix` records `#` or `%`; `format_header` restores the full token, and `Bms.fallback_headers` stores that token so the writer never rewrites `%CUSTOM` as `#CUSTOM` |
 
 ## Tests
 

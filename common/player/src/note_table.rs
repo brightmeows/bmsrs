@@ -63,6 +63,10 @@ pub struct NotePoint {
     pub ln_judge_hint: Option<LnJudgeHint>,
     /// Per-note long-note life override, if the source format provided one.
     pub ln_life_hint: Option<LnLifeHint>,
+    /// Per-note volume override (percentage), if the source format provided one.
+    pub volume: Option<i8>,
+    /// Per-note pan override, if the source format provided one.
+    pub pan: Option<i8>,
     /// Audio layers attached to the note.
     pub audio: NoteAudio,
     /// Index into the chart's sorted event vector.
@@ -170,6 +174,8 @@ impl NoteTable {
                 ln_type_hint: ext.ln_type_hint(),
                 ln_judge_hint: ext.ln_judge_hint(),
                 ln_life_hint: ext.ln_life_hint(),
+                volume: ext.volume(),
+                pan: ext.pan(),
                 audio: audio.clone(),
                 event_index,
             };

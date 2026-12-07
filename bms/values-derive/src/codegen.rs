@@ -666,11 +666,14 @@ fn build_indexed_tuple_body(
     }
 }
 
-/// Generate `try_match_header` on the top-level `BmsHeader` enum.
+/// Generate `try_match_header` and `format_header` on the top-level
+/// `BmsHeader` enum.
 ///
-/// The generated method dispatches to each sub-enum's `try_match_header` in
-/// declaration order. Variants marked `#[bms_fallback]` (such as the `Fallback`
-/// variant) are skipped.
+/// `try_match_header` dispatches to each sub-enum in declaration order.
+/// `format_header` forwards to each sub-enum's `format_header`. Variants
+/// marked `#[bms_fallback]` (such as the `Fallback` variant) are skipped by
+/// the dispatch but still forward `format_header`, because they carry a
+/// captured command and value.
 pub fn generate_header_dispatch(
     enum_name: &syn::Ident,
     generics: &syn::Generics,
@@ -687,15 +690,13 @@ pub fn generate_header_dispatch(
 
     let error_type = quote! { crate::BmsTokenizeError };
     let mut dispatch_arms = TokenStream::new();
+    let mut format_arms = TokenStream::new();
+    let mut has_doc_hidden = false;
 
     for variant in &data_enum.variants {
-        // Skip #[doc(hidden)] variants (such as PhantomData) and
-        // #[bms_fallback].
-        if variant
-            .attrs
-            .iter()
-            .any(|a| a.path().is_ident("bms_fallback") || is_doc_hidden(a))
-        {
+        // Skip #[doc(hidden)] variants (such as PhantomData).
+        if variant.attrs.iter().any(is_doc_hidden) {
+            has_doc_hidden = true;
             continue;
         }
         let syn::Fields::Unnamed(fields) = &variant.fields else {
@@ -706,15 +707,31 @@ pub fn generate_header_dispatch(
         }
 
         let variant_ident = &variant.ident;
-        // Length is confirmed to be 1, so first() is always Some.
-        #[expect(clippy::unwrap_used, reason = "len() == 1 confirmed above")]
-        let inner_type = &fields.unnamed.first().unwrap().ty;
+        let is_fallback = variant
+            .attrs
+            .iter()
+            .any(|a| a.path().is_ident("bms_fallback"));
 
-        dispatch_arms.extend(quote! {
-            if let Some(v) = <#inner_type>::try_match_header(command, value)? {
-                return Ok(Some(Self::#variant_ident(v)));
-            }
+        if !is_fallback {
+            // Length is confirmed to be 1, so first() is always Some.
+            #[expect(clippy::unwrap_used, reason = "len() == 1 confirmed above")]
+            let inner_type = &fields.unnamed.first().unwrap().ty;
+            dispatch_arms.extend(quote! {
+                if let Some(v) = <#inner_type>::try_match_header(command, value)? {
+                    return Ok(Some(Self::#variant_ident(v)));
+                }
+            });
+        }
+
+        format_arms.extend(quote! {
+            Self::#variant_ident(inner) => inner.format_header(),
         });
+    }
+
+    // Catch-all arm for #[doc(hidden)] variants (such as _Phantom from
+    // PhantomData).
+    if has_doc_hidden {
+        format_arms.extend(quote! { _ => unreachable!(), });
     }
 
     quote! {
@@ -732,6 +749,18 @@ pub fn generate_header_dispatch(
             {
                 #dispatch_arms
                 Ok(None)
+            }
+
+            /// Forward to each sub-enum's `format_header`.  The
+            /// `#[bms_fallback]` variant formats its own captured command
+            /// and value.
+            #[doc(hidden)]
+            #[must_use]
+            pub fn format_header(&self) -> (String, String)
+            {
+                match self {
+                    #format_arms
+                }
             }
         }
     }

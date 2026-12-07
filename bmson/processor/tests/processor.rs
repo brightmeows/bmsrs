@@ -16,7 +16,7 @@ use bmsrs_bmson_processor::{BmsonNoteExt, ProcessError, ProcessWarning, Processo
 use bmsrs_chart::mode::{Lane, NoteSide};
 use bmsrs_chart::{
     BgaLayer, BgaResourceContent, ChartError, Event, EventKind, GaugeTotal, JudgeRank, LnJudgeHint,
-    LnLifeHint, LnTypeHint, Note, NoteKind, NoteRole,
+    LnLifeHint, LnTypeHint, Note, NoteExt, NoteKind, NoteRole,
 };
 
 type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
@@ -1136,14 +1136,16 @@ fn bar_lines_from_explicit_lines() -> TestResult {
 #[test]
 fn note_ext_fields() {
     let ext = BmsonNoteExt {
-        vol: Some(-50),
+        volume: Some(-50),
         pan: Some(100),
         ln_type_hint: Some(LnTypeHint::Cn),
         ln_judge_hint: Some(LnJudgeHint::Ticks),
         ln_life_hint: Some(LnLifeHint::Normal),
     };
-    assert_eq!(ext.vol, Some(-50));
+    assert_eq!(ext.volume, Some(-50));
     assert_eq!(ext.pan, Some(100));
+    assert_eq!(NoteExt::volume(&ext), Some(-50));
+    assert_eq!(NoteExt::pan(&ext), Some(100));
 }
 
 #[test]

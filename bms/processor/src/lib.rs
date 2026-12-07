@@ -49,7 +49,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
-use bmsrs_bms_model::{Bms, Gameplay};
+use bmsrs_bms_model::Bms;
 use bmsrs_bms_values::{
     BmpIndex, BmsChannel as RawChannel, ChangeOptionIndex, ExRankIndex, PlayerMode, Rank,
     SeekIndex, TextIndex,
@@ -62,7 +62,6 @@ use bmsrs_chart::{
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
 
-pub use crate::audio::BmsAudio;
 pub use crate::error::{ProcessWarning, ProcessWarningKind};
 pub use crate::kaleid::{BmsKaleid, KaleidObject, KaleidObjectKind};
 pub use crate::note_ext::BmsNoteExt;
@@ -127,45 +126,10 @@ pub struct Processor;
 pub struct Processed {
     /// Chart produced by processing.
     pub chart: Chart<crate::note_ext::BmsNoteExt, BmsCustomEvent>,
-    /// Raw BMS gameplay parameters that do not enter the core `Chart`.
-    pub gameplay: BmsGameplay,
-    /// Raw BMS audio parameters that do not enter the core `AudioAsset`.
-    pub audio: BmsAudio,
     /// `KaleidBeat` declarations and extension-channel objects, when present.
     ///
     /// `KaleidBeat` extension: not part of the BMS specification or beatoraja.
     pub kaleid: Option<BmsKaleid>,
-}
-
-/// Sidecar for BMS gameplay parameters.
-///
-/// The conversion rules for these fields depend on the specific engine, so they
-/// do not enter the format-agnostic `Chart`; consumers that need the raw values
-/// read them from [`Processed::gameplay`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct BmsGameplay {
-    /// Game mode (`#PLAYER`).
-    pub player: Option<PlayerMode>,
-    /// Per-position judgment width overrides (`#EXRANKxx`).
-    pub ex_rank_defs: BTreeMap<ExRankIndex, f64>,
-    /// Engine-specific option lines (`#OPTION`), in source order.
-    ///
-    /// `KaleidBeat` adds four chart-local words; the header itself is a nanasi
-    /// extension.
-    pub option: Vec<bmsrs_bms_values::OptionWords>,
-    /// Dynamic option change definitions (`#CHANGEOPTIONxx`).
-    pub change_option_defs: BTreeMap<ChangeOptionIndex, String>,
-}
-
-impl From<&Gameplay> for BmsGameplay {
-    fn from(gameplay: &Gameplay) -> Self {
-        Self {
-            player: gameplay.player,
-            ex_rank_defs: gameplay.ex_rank_defs.clone(),
-            option: gameplay.option.clone(),
-            change_option_defs: gameplay.change_option_defs.clone(),
-        }
-    }
 }
 
 /// Default beat resolution for BMS charts (ticks per quarter note).
@@ -295,21 +259,11 @@ impl Processor {
             .map(ProcessWarning::from)
             .collect();
         warnings.extend(conv.warnings);
-        let gameplay = BmsGameplay::from(&bms.gameplay);
-        let audio = BmsAudio::from(&bms.audio);
         let kaleid = kaleid::build(bms, &synth_assets);
 
         let chart = Chart::new(song, chart_info, data)?;
 
-        Ok(Outcome::new(
-            Processed {
-                chart,
-                gameplay,
-                audio,
-                kaleid,
-            },
-            warnings,
-        ))
+        Ok(Outcome::new(Processed { chart, kaleid }, warnings))
     }
 
     /// Process a BMS chart with the default layout.
