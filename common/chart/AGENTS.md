@@ -16,6 +16,16 @@ and the event stream. BPM changes and stops live only in
 `EventKind::Bpm`/`EventKind::Stop`; `bmsrs-player` derives its `TimingTrack`
 from them. There is no second timing source to keep in sync.
 
+## Vocabulary ownership
+
+`EventKind` variants carry cross-format semantics only (note, BGM, BPM, stop,
+scroll, speed, BGA, bar line, judgment rank); a variant earns its place when
+every format's renderer can meaningfully handle it. Format-specific events
+travel through that format's `CustomEvent` parameter (`BmsCustomEvent`,
+`OsuCustomEvent`), and per-note format data through `NoteExt`. BMS-originated
+`JudgeRank` stays a core variant because its percentage semantics apply to
+any engine, not because of its source format.
+
 ## Generic parameters
 
 `Chart<T, C>` has two generic parameters, both with defaults:

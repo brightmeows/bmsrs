@@ -95,6 +95,12 @@ The `bmsrs` facade returns the flat `pipeline::Diagnostic` from its parse and
 process entry points; typed layer diagnostics and process warnings stay in
 `raw` for editor integrations.
 
+The raw warning shape stays format-owned: a layer carries a source span when
+its input has one (BMS lines) and a tick otherwise (BMSON, osu), and the
+facade flattening is the compatibility point. An entry point returns
+`Outcome` only when the layer actually produces recoverable diagnostics; a
+layer with no recoverable facts returns a bare `Result`.
+
 Type names follow module-as-namespace: a wrapper or result type carries no
 format or layer prefix when its module already names one. Every layer's
 diagnostic wrapper is `Diagnostic`, every processor exposes `Processed`,
@@ -158,8 +164,6 @@ Deferred interface work, with the trigger that reopens it:
 | Item | What deferring costs today | Trigger |
 |------|---------------------------|---------|
 | A recoverable-warning channel for `bmson::parse_str` | a tool handling both formats branches on the return shape, since `bms::parse` returns `Outcome` and `bmson::parse_str` does not | BMSON parsing produces its first recoverable warning |
-| One return shape for range queries (`Player::events_in_range` yields a slice, `notes_in_range` an iterator) | one loop must call `.iter()` on one query and not the other | a consumer ranges over both in the same loop and has to convert |
-| One warning shape for both processors (`ProcessWarning { span, kind }` on the BMS side, a bare enum on the BMSON side) | the facade flattens both to `pipeline::Diagnostic`, but raw tools still branch on the shape | BMSON parsing gains source spans, the only thing the BMS shape carries extra |
 | `analysis::SymbolId` reuses `values::BmsIndex` | two `[u8; 2]` index newtypes with different case policies | a third index newtype appears |
 | `#[non_exhaustive]` on `DiagnosticCode`, `SourceFormat`, and `SymbolKind` | every added variant breaks a downstream exhaustive match; free before 1.0 | 1.0, where semver starts to matter |
 
