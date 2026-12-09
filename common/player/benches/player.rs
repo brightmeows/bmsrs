@@ -210,7 +210,7 @@ fn bench_player_events_in_range(c: &mut Criterion) {
         });
         group.bench_with_input(BenchmarkId::new("notes_filter", n), &n, |b, _| {
             b.iter(|| {
-                black_box(player.notes_in_range(start..end).count());
+                black_box(player.notes_in_range(start..end).len());
             });
         });
     }
@@ -226,7 +226,7 @@ fn bench_player_events_in_range(c: &mut Criterion) {
     let start = mid_tick;
     let end = mid_tick + 480;
     group.bench_function("notes_filter (1:10 BGM)", |b| {
-        b.iter(|| black_box(player.notes_in_range(start..end).count()));
+        b.iter(|| black_box(player.notes_in_range(start..end).len()));
     });
 
     group.finish();
