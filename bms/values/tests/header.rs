@@ -1,1038 +1,715 @@
 //! Integration tests for parsing [`BmsHeader`] through [`BmsHeader::parse`].
+//!
+//! Single-command recognition is table-driven: each table maps raw lines to
+//! the exact headers they must produce, grouped by domain. Dispatch semantics
+//! (command precedence, colon splitting, fallback capture, write-back) stay
+//! as dedicated tests below the tables.
 
 use bmsrs_bms_values::{
-    BmpIndex, BmsBase, BmsHeader, BmsHeaderControlFlow, BmsHeaderDisplay, BmsHeaderFallback,
-    BmsHeaderGameplay, BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual,
-    BmsHeaderTiming, BpmIndex, ChangeOptionIndex, DifficultyLevel, ExRankIndex, LnMode, LnNotation,
-    LnObjIndex, PlayerMode, PoorBgaMode, Rank, ScrollIndex, SeekIndex, SpeedIndex, StopIndex,
-    StpParams, TextIndex, WavCmdKind, WavCmdParams, WavIndex,
+    ArgbParams, AtBgaParams, BgaOverflow, BgaParams, BmpIndex, BmsBase, BmsCondition,
+    BmsConditionOperator, BmsConditionVariable, BmsHeader, BmsHeaderConditional,
+    BmsHeaderControlFlow, BmsHeaderDisplay, BmsHeaderFallback, BmsHeaderGameplay, BmsHeaderKaleid,
+    BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BmsOptionWord,
+    BpmIndex, ChangeOptionIndex, DifficultyLevel, ExBmpParams, ExRankIndex, ExWavParams, LnMode,
+    LnNotation, LnObjIndex, PlayerMode, PoorBgaMode, Rank, ScrollIndex, SeekIndex, SongSoundMode,
+    SpeedIndex, StopIndex, StpParams, SwBgaParams, TextIndex, WavCmdKind, WavCmdParams, WavIndex,
 };
 
-#[test]
-fn parse_title() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TITLE My Song", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Title("My Song".to_owned()))
-    );
+/// Assert every `(line, expected)` case parses to the expected header.
+fn assert_parses_to(cases: &[(&str, BmsHeader)]) {
+    for (line, expected) in cases {
+        let parsed = match BmsHeader::parse(line, &['#', '%']) {
+            Ok(Some(parsed)) => parsed,
+            other => panic!("known command must be recognized, got {other:?}, line: {line}"),
+        };
+        assert_eq!(parsed, *expected, "line: {line}");
+    }
 }
 
 #[test]
-fn parse_title_empty() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TITLE", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Title(String::new()))
-    );
+fn metadata_headers_parse_to_expected_variants() {
+    let text = |id: &str, value: &str| BmsHeaderMetadata::Text {
+        id: TextIndex::try_from(id).unwrap(),
+        value: value.to_owned(),
+    };
+    assert_parses_to(&[
+        (
+            "#TITLE My Song",
+            BmsHeaderMetadata::Title("My Song".into()).into(),
+        ),
+        ("#TITLE", BmsHeaderMetadata::Title(String::new()).into()),
+        (
+            "#SUBTITLE (short ver.)",
+            BmsHeaderMetadata::Subtitle("(short ver.)".into()).into(),
+        ),
+        (
+            "#ARTIST composer",
+            BmsHeaderMetadata::Artist("composer".into()).into(),
+        ),
+        (
+            "#SUBARTIST co-writer",
+            BmsHeaderMetadata::SubArtist("co-writer".into()).into(),
+        ),
+        (
+            "#GENRE Piano",
+            BmsHeaderMetadata::Genre("Piano".into()).into(),
+        ),
+        // The misspelled alias seen in real charts still parses as GENRE.
+        ("#GENLE Pop", BmsHeaderMetadata::Genre("Pop".into()).into()),
+        (
+            "#MAKER chart-creator",
+            BmsHeaderMetadata::Maker("chart-creator".into()).into(),
+        ),
+        (
+            "#COMMENT hello",
+            BmsHeaderMetadata::Comment("hello".into()).into(),
+        ),
+        (
+            "#CHARSET UTF-8",
+            BmsHeaderMetadata::Charset("UTF-8".into()).into(),
+        ),
+        (
+            "%URL https://example.com",
+            BmsHeaderMetadata::Url("https://example.com".into()).into(),
+        ),
+        (
+            "%EMAIL user@example.com",
+            BmsHeaderMetadata::Email("user@example.com".into()).into(),
+        ),
+        ("#TEXT01 in-game text", text("01", "in-game text").into()),
+        ("#TEXT00 \"MISS!!\"", text("00", "\"MISS!!\"").into()),
+        // #SONGnn is a TEXT definition alias.
+        ("#SONG01 some text", text("01", "some text").into()),
+        // Command matching is case-insensitive.
+        (
+            "#title lowercase",
+            BmsHeaderMetadata::Title("lowercase".into()).into(),
+        ),
+        // Inner spaces are part of the value.
+        (
+            "#TITLE   My   Song",
+            BmsHeaderMetadata::Title("My   Song".into()).into(),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_subtitle() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SUBTITLE (short ver.)", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Subtitle("(short ver.)".to_owned()))
-    );
+fn gameplay_headers_parse_to_expected_variants() {
+    let changeoption = |id: &str, value: &str| {
+        BmsHeaderGameplay::ChangeOption {
+            id: ChangeOptionIndex::try_from(id).unwrap(),
+            value: value.to_owned(),
+        }
+        .into()
+    };
+    let exrank = |id: &str, value: f64| {
+        BmsHeaderGameplay::ExRank {
+            id: ExRankIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        (
+            "#PLAYER 1",
+            BmsHeaderGameplay::Player(PlayerMode::Single).into(),
+        ),
+        ("#RANK 2", BmsHeaderGameplay::Rank(Rank::Normal).into()),
+        ("#DEFEXRANK 3", BmsHeaderGameplay::DefExRank(3.0).into()),
+        ("#TOTAL 300", BmsHeaderGameplay::Total(300.0).into()),
+        ("#VOLWAV 100", BmsHeaderGameplay::VolWav(100.0).into()),
+        (
+            "#LNTYPE 1",
+            BmsHeaderGameplay::LnType(LnNotation::Rdm).into(),
+        ),
+        (
+            "#LNOBJ 01",
+            BmsHeaderGameplay::LnObj(LnObjIndex::try_from("01").unwrap()).into(),
+        ),
+        ("#LNMODE 1", BmsHeaderGameplay::LnMode(LnMode::Ln).into()),
+        ("#OCT 1", BmsHeaderGameplay::OctFp.into()),
+        ("#FP 1", BmsHeaderGameplay::OctFp.into()),
+        ("#OCT/FP 1", BmsHeaderGameplay::OctFp.into()),
+        (
+            "#OPTION -R",
+            BmsHeaderGameplay::Option("-R".parse().unwrap()).into(),
+        ),
+        (
+            "#CHANGEOPTION01 774:HIDDEN_STEALTH",
+            changeoption("01", "774:HIDDEN_STEALTH"),
+        ),
+        ("#BASE 16", BmsHeaderGameplay::Base(BmsBase::Base16).into()),
+        ("#BASE 36", BmsHeaderGameplay::Base(BmsBase::Base36).into()),
+        ("#BASE 62", BmsHeaderGameplay::Base(BmsBase::Base62).into()),
+        ("#EXRANK01 5", exrank("01", 5.0)),
+    ]);
 }
 
 #[test]
-fn parse_artist() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ARTIST composer", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Artist("composer".to_owned()))
-    );
+fn display_headers_parse_to_expected_variants() {
+    assert_parses_to(&[
+        (
+            "#STAGEFILE stage.png",
+            BmsHeaderDisplay::StageFile("stage.png".into()).into(),
+        ),
+        (
+            "#BANNER banner.bmp",
+            BmsHeaderDisplay::Banner("banner.bmp".into()).into(),
+        ),
+        (
+            "#BACKBMP bg.png",
+            BmsHeaderDisplay::BackBmp("bg.png".into()).into(),
+        ),
+        (
+            "#CHARFILE char.bmp",
+            BmsHeaderDisplay::CharFile("char.bmp".into()).into(),
+        ),
+        ("#PLAYLEVEL 12", BmsHeaderDisplay::PlayLevel(12.0).into()),
+        (
+            "#DIFFICULTY 3",
+            BmsHeaderDisplay::Difficulty("3".parse::<DifficultyLevel>().unwrap()).into(),
+        ),
+        (
+            "#PREVIEW preview.ogg",
+            BmsHeaderDisplay::Preview("preview.ogg".into()).into(),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_subartist() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SUBARTIST co-writer", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::SubArtist("co-writer".to_owned()))
-    );
+fn timing_headers_parse_to_expected_variants() {
+    let bpm_def = |id: &str, value: f64| {
+        BmsHeaderTiming::BpmDef {
+            id: BpmIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    let stop_def = |id: &str, value: f64| {
+        BmsHeaderTiming::StopDef {
+            id: StopIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    let scroll_def = |id: &str, value: f64| {
+        BmsHeaderTiming::ScrollDef {
+            id: ScrollIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    let speed_def = |id: &str, value: f64| {
+        BmsHeaderTiming::SpeedDef {
+            id: SpeedIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    let stp = |measure: u16, position: u16, duration_ms: f64| {
+        BmsHeaderTiming::Stp {
+            params: StpParams {
+                measure,
+                position,
+                duration_ms,
+            },
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        ("#BPM 180", BmsHeaderTiming::Bpm(180.0).into()),
+        ("#BPM 180.0", BmsHeaderTiming::Bpm(180.0).into()),
+        ("#BASEBPM 180", BmsHeaderTiming::BaseBpm(180.0).into()),
+        ("#BPM01 180.0", bpm_def("01", 180.0)),
+        (
+            "#EXBPM01 180.0",
+            BmsHeaderTiming::ExBpm {
+                id: BpmIndex::try_from("01").unwrap(),
+                value: 180.0,
+            }
+            .into(),
+        ),
+        ("#STOP01 192", stop_def("01", 192.0)),
+        ("#SCROLL01 1.5", scroll_def("01", 1.5)),
+        ("#SPEED01 2.0", speed_def("01", 2.0)),
+        ("#STP 001.128 500", stp(1, 128, 500.0)),
+        // A missing position defaults to 0.
+        ("#STP 001 500.5", stp(1, 0, 500.5)),
+        ("#STP 000 500", stp(0, 0, 500.0)),
+        ("#STP 999 500", stp(999, 0, 500.0)),
+    ]);
 }
 
 #[test]
-fn parse_genre() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#GENRE Piano", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Genre("Piano".to_owned()))
-    );
+fn audio_resource_headers_parse_to_expected_variants() {
+    let wav = |s: &str| WavIndex::try_from(s).unwrap();
+    let wav_def = |id: &str, filename: &str| {
+        BmsHeaderResDefAudio::Wav {
+            id: wav(id),
+            filename: filename.to_owned(),
+        }
+        .into()
+    };
+    let wavcmd = |command: WavCmdKind, id: &str, value: u32| {
+        BmsHeaderResDefAudio::WavCmd {
+            params: WavCmdParams {
+                command,
+                wav_index: wav(id),
+                value,
+            },
+        }
+        .into()
+    };
+    let exwav = |pan: Option<i32>, volume: Option<i32>, frequency: Option<u32>, filename: &str| {
+        BmsHeaderResDefAudio::ExWav {
+            id: wav("01"),
+            params: ExWavParams {
+                pan,
+                volume,
+                frequency,
+                filename: filename.to_owned(),
+            },
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        ("#WAV01 kick.wav", wav_def("01", "kick.wav")),
+        // Base-36 indices are accepted.
+        ("#WAV2A snare.wav", wav_def("2A", "snare.wav")),
+        (
+            "#CDDA track01.bin",
+            BmsHeaderResDefAudio::Cdda("track01.bin".into()).into(),
+        ),
+        (
+            "#MIDIFILE song.mid",
+            BmsHeaderResDefAudio::Midifile("song.mid".into()).into(),
+        ),
+        (
+            "#PATH_WAV ./sounds/",
+            BmsHeaderResDefAudio::PathWav("./sounds/".into()).into(),
+        ),
+        ("#WAVCMD 01 05 100", wavcmd(WavCmdKind::Volume, "05", 100)),
+        ("#WAVCMD 00 01 0", wavcmd(WavCmdKind::Pitch, "01", 0)),
+        ("#WAVCMD 00 01 127", wavcmd(WavCmdKind::Pitch, "01", 127)),
+        // EXWAV flags sit at their inclusive bounds.
+        ("#EXWAV01 extra.ogg", exwav(None, None, None, "extra.ogg")),
+        (
+            "#EXWAV01 p 10000 sound.wav",
+            exwav(Some(10000), None, None, "sound.wav"),
+        ),
+        (
+            "#EXWAV01 p -10000 sound.wav",
+            exwav(Some(-10000), None, None, "sound.wav"),
+        ),
+        (
+            "#EXWAV01 v 0 sound.wav",
+            exwav(None, Some(0), None, "sound.wav"),
+        ),
+        (
+            "#EXWAV01 v -10000 sound.wav",
+            exwav(None, Some(-10000), None, "sound.wav"),
+        ),
+        (
+            "#EXWAV01 f 100 sound.wav",
+            exwav(None, None, Some(100), "sound.wav"),
+        ),
+        (
+            "#EXWAV01 f 100000 sound.wav",
+            exwav(None, None, Some(100_000), "sound.wav"),
+        ),
+        (
+            "#EXWAV01 pvf -100 -50 440 sound.wav",
+            exwav(Some(-100), Some(-50), Some(440), "sound.wav"),
+        ),
+        (
+            "#EXWAV01 pf 10000 440 sound.wav",
+            exwav(Some(10000), None, Some(440), "sound.wav"),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_maker() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#MAKER chart-creator", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Maker("chart-creator".to_owned()))
-    );
+fn visual_resource_headers_parse_to_expected_variants() {
+    let bmp = |s: &str| BmpIndex::try_from(s).unwrap();
+    let bmp_def = |id: &str, filename: &str| {
+        BmsHeaderResDefVisual::Bmp {
+            id: bmp(id),
+            filename: filename.to_owned(),
+        }
+        .into()
+    };
+    let seek = |id: &str, value: f64| {
+        BmsHeaderResDefVisual::Seek {
+            id: SeekIndex::try_from(id).unwrap(),
+            value,
+        }
+        .into()
+    };
+    let exbmp = |a: u8, r: u8, g: u8, b: u8, filename: &str| {
+        BmsHeaderResDefVisual::ExBmp {
+            id: bmp("01"),
+            params: ExBmpParams {
+                a,
+                r,
+                g,
+                b,
+                filename: filename.to_owned(),
+            },
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        ("#BMP01 bg.bmp", bmp_def("01", "bg.bmp")),
+        (
+            "#VIDEOFILE bg.avi",
+            BmsHeaderResDefVisual::VideoFile("bg.avi".into()).into(),
+        ),
+        (
+            "#MOVIE intro.mpg",
+            BmsHeaderResDefVisual::Movie("intro.mpg".into()).into(),
+        ),
+        (
+            "#ExtChr extra",
+            BmsHeaderResDefVisual::ExtChr("extra".into()).into(),
+        ),
+        (
+            "#POORBGA 0",
+            BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Default).into(),
+        ),
+        (
+            "#POORBGA 1",
+            BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Overlay).into(),
+        ),
+        (
+            "#POORBGA 2",
+            BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Hidden).into(),
+        ),
+        ("#SEEK01 1.5", seek("01", 1.5)),
+        (
+            "#EXBMP01 255,0,128,64 overlay.png",
+            exbmp(255, 0, 128, 64, "overlay.png"),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_comment() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#COMMENT hello", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Comment("hello".to_owned()))
-    );
+fn bga_coordinate_headers_parse_to_expected_variants() {
+    let bmp = |s: &str| BmpIndex::try_from(s).unwrap();
+    // bmp_index, x1, y1, x2, y2, dx, dy
+    let bga = |id: &str, bmp_index: u16, x1: i32, y1: i32, x2: i32, y2: i32, dx: i32, dy: i32| {
+        BmsHeaderResDefVisual::Bga {
+            id: bmp(id),
+            params: BgaParams {
+                bmp_index,
+                x1,
+                y1,
+                x2,
+                y2,
+                dx,
+                dy,
+            },
+        }
+        .into()
+    };
+    // bmp_index, sx, sy, w, h, dx, dy
+    let atbga = |id: &str, bmp_index: u16, sx: i32, sy: i32, w: i32, h: i32, dx: i32, dy: i32| {
+        BmsHeaderResDefVisual::AtBga {
+            id: bmp(id),
+            params: AtBgaParams {
+                bmp_index,
+                sx,
+                sy,
+                w,
+                h,
+                dx,
+                dy,
+            },
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        // Coordinates accept single digits, negatives, zero sizes, and the
+        // full i32 range.
+        ("#BGA01 1 0 0 9 8 1 2", bga("01", 1, 0, 0, 9, 8, 1, 2)),
+        (
+            "#BGA01 02 -10 -20 100 200 5 15",
+            bga("01", 2, -10, -20, 100, 200, 5, 15),
+        ),
+        (
+            "#BGA01 02 50 50 50 100 0 0",
+            bga("01", 2, 50, 50, 50, 100, 0, 0),
+        ),
+        (
+            "#BGA01 02 0 0 4095 8191 999 -999",
+            bga("01", 2, 0, 0, 4095, 8191, 999, -999),
+        ),
+        (
+            "#BGA01 02 0 0 100 100 10 20",
+            bga("01", 2, 0, 0, 100, 100, 10, 20),
+        ),
+        ("#@BGA01 03 5 10 0 0 0 0", atbga("01", 3, 5, 10, 0, 0, 0, 0)),
+        (
+            "#@BGA01 03 5 10 200 150 -5 -10",
+            atbga("01", 3, 5, 10, 200, 150, -5, -10),
+        ),
+        (
+            "#@BGA01 03 5 10 4095 8191 0 0",
+            atbga("01", 3, 5, 10, 4095, 8191, 0, 0),
+        ),
+        (
+            "#@BGA01 03 5 10 200 150 0 0",
+            atbga("01", 3, 5, 10, 200, 150, 0, 0),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_text() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TEXT01 in-game text", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Text {
-            id: TextIndex::try_from("01").unwrap(),
-            value: "in-game text".to_owned()
+fn swbga_and_argb_headers_parse_to_expected_variants() {
+    let bmp = |s: &str| BmpIndex::try_from(s).unwrap();
+    let swbga = |id: &str,
+                 fr: u32,
+                 time: u32,
+                 line: u8,
+                 r#loop: bool,
+                 a: u8,
+                 r: u8,
+                 g: u8,
+                 b: u8,
+                 pattern: &str| {
+        BmsHeaderResDefVisual::SwBga {
+            id: bmp(id),
+            params: SwBgaParams {
+                fr,
+                time,
+                line,
+                r#loop,
+                a,
+                r,
+                g,
+                b,
+                pattern: pattern.to_owned(),
+            },
+        }
+        .into()
+    };
+    let argb = |id: &str, a: u8, r: u8, g: u8, b: u8| {
+        BmsHeaderResDefVisual::Argb {
+            id: bmp(id),
+            params: ArgbParams { a, r, g, b },
+        }
+        .into()
+    };
+    assert_parses_to(&[
+        (
+            "#SWBGA01 30:60:1:0:255,0,0,128 pattern.bmp",
+            swbga("01", 30, 60, 1, false, 255, 0, 0, 128, "pattern.bmp"),
+        ),
+        ("#ARGB01 128,255,0,64", argb("01", 128, 255, 0, 64)),
+    ]);
+}
+
+#[test]
+fn control_flow_headers_parse_to_expected_variants() {
+    assert_parses_to(&[
+        ("#RANDOM 10", BmsHeaderControlFlow::Random(10).into()),
+        // The misspelled alias seen in real charts still parses as RANDOM.
+        ("#RONDAM 5", BmsHeaderControlFlow::Random(5).into()),
+        ("#SETRANDOM 5", BmsHeaderControlFlow::SetRandom(5).into()),
+        ("#IF 1", BmsHeaderControlFlow::If(1).into()),
+        ("#ELSEIF 0", BmsHeaderControlFlow::ElseIf(0).into()),
+        ("#ELSE", BmsHeaderControlFlow::Else.into()),
+        ("#ENDIF", BmsHeaderControlFlow::EndIf.into()),
+        ("#ENDRANDOM", BmsHeaderControlFlow::EndRandom.into()),
+        ("#SWITCH 3", BmsHeaderControlFlow::Switch(3).into()),
+        ("#SETSWITCH 2", BmsHeaderControlFlow::SetSwitch(2).into()),
+        ("#CASE 1", BmsHeaderControlFlow::Case(1).into()),
+        ("#SKIP", BmsHeaderControlFlow::Skip.into()),
+        ("#DEF", BmsHeaderControlFlow::Def.into()),
+        // Both spellings resolve to the same command.
+        ("#ENDSW", BmsHeaderControlFlow::EndSwitch.into()),
+        ("#ENDSWITCH", BmsHeaderControlFlow::EndSwitch.into()),
+    ]);
+}
+
+#[test]
+fn kaleid_headers_parse_to_expected_variants() {
+    assert_parses_to(&[
+        (
+            "#LOADINGFILE load.png",
+            BmsHeaderKaleid::LoadingFile("load.png".into()).into(),
+        ),
+        (
+            "#READYFILE ready.png",
+            BmsHeaderKaleid::ReadyFile("ready.png".into()).into(),
+        ),
+        (
+            "#BGAOVERFLOW Y",
+            BmsHeaderKaleid::BgaOverflow(BgaOverflow::Up).into(),
+        ),
+        (
+            "#TARGETHASH abc",
+            BmsHeaderKaleid::TargetHash("abc".into()).into(),
+        ),
+        (
+            "#SOUNDFONT piano.sf2",
+            BmsHeaderKaleid::SoundFont("piano.sf2".into()).into(),
+        ),
+        (
+            "#SONGSOUNDMODE mix",
+            BmsHeaderKaleid::SongSoundMode(SongSoundMode::Mix).into(),
+        ),
+    ]);
+}
+
+#[test]
+fn conditional_headers_parse_to_expected_variants() {
+    let when = |variable: BmsConditionVariable, operator: BmsConditionOperator, value: f64| {
+        BmsHeaderConditional::When(BmsCondition {
+            variable,
+            operator,
+            value,
         })
-    );
-}
-
-#[test]
-fn parse_text_with_quotes() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TEXT00 \"MISS!!\"", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Text {
-            id: TextIndex::try_from("00").unwrap(),
-            value: "\"MISS!!\"".to_owned()
+        .into()
+    };
+    let elsewhen = |variable: BmsConditionVariable, operator: BmsConditionOperator, value: f64| {
+        BmsHeaderConditional::ElseWhen(BmsCondition {
+            variable,
+            operator,
+            value,
         })
-    );
+        .into()
+    };
+    assert_parses_to(&[
+        (
+            "#CONDITIONAL 65.5",
+            BmsHeaderConditional::Conditional(65.5).into(),
+        ),
+        (
+            "#WHEN MISS>=100",
+            when(
+                BmsConditionVariable::Miss,
+                BmsConditionOperator::GreaterEqual,
+                100.0,
+            ),
+        ),
+        (
+            "#ELSEWHEN GAUGE<30",
+            elsewhen(
+                BmsConditionVariable::Gauge,
+                BmsConditionOperator::Less,
+                30.0,
+            ),
+        ),
+        ("#DEFAULT", BmsHeaderConditional::Default.into()),
+        (
+            "#ENDCONDITIONAL",
+            BmsHeaderConditional::EndConditional.into(),
+        ),
+    ]);
 }
 
 #[test]
-fn parse_song_as_text() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SONG01 some text", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Text {
-            id: TextIndex::try_from("01").unwrap(),
-            value: "some text".to_owned()
-        })
-    );
+fn unparseable_values_fall_back_to_captured_fallback() {
+    // A recognized command whose value fails to parse falls through to the
+    // fallback variant, which captures the original command and value. One
+    // out-of-range flag makes the whole EXWAV line fall back.
+    let lines = [
+        "#POORBGA 3",
+        "#BGA01 bad",
+        "#ARGB01 bad",
+        "#STP invalid",
+        "#STP 1000 500",
+        "#BASE 99",
+        "#WAVCMD 00 01 128",
+        "#EXWAV01 p 10001 sound.wav",
+        "#EXWAV01 p -10001 sound.wav",
+        "#EXWAV01 v 1 sound.wav",
+        "#EXWAV01 f 99 sound.wav",
+        "#EXWAV01 f 100001 sound.wav",
+        "#EXWAV01 pf 10001 440 sound.wav",
+    ];
+    for line in lines {
+        let parsed = BmsHeader::parse(line, &['#', '%'])
+            .expect("tokenization must succeed")
+            .expect("a failed value parse must fall back, not error");
+        assert!(
+            matches!(parsed, BmsHeader::Fallback(BmsHeaderFallback { .. })),
+            "line: {line}"
+        );
+    }
 }
 
 #[test]
-fn parse_charset() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#CHARSET UTF-8", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Charset("UTF-8".to_owned()))
-    );
+fn non_header_lines_return_none() {
+    let lines = [
+        "",
+        "   ",
+        "// comment",
+        "#",
+        "%",
+        "just some text",
+        // Channel lines belong to BmsMessage.
+        "#00111:1122",
+        // A leading ## is a comment, not a header.
+        "## just a comment",
+        // Unknown commands with a colon are not headers either.
+        "#FOOBAR01:x",
+        "%URL:x",
+    ];
+    for line in lines {
+        assert_eq!(
+            BmsHeader::parse(line, &['#', '%']).unwrap(),
+            None,
+            "line: {line}"
+        );
+    }
 }
 
 #[test]
-fn parse_url() {
-    let result = bmsrs_bms_values::BmsHeader::parse("%URL https://example.com", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Url("https://example.com".to_owned()))
-    );
+fn malformed_known_commands_return_parse_errors() {
+    let lines = [
+        "#PLAYER xyz",
+        "#DIFFICULTY 0",
+        "#RANK abc",
+        "#WAV!! file.wav",
+        "#BPM notanumber",
+    ];
+    for line in lines {
+        assert!(BmsHeader::parse(line, &['#', '%']).is_err(), "line: {line}");
+    }
 }
 
 #[test]
-fn parse_email() {
-    let result = bmsrs_bms_values::BmsHeader::parse("%EMAIL user@example.com", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Email("user@example.com".to_owned()))
-    );
-}
-
-#[test]
-fn parse_player() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#PLAYER 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Player(PlayerMode::Single))
-    );
-}
-
-#[test]
-fn parse_rank() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#RANK 2", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Rank(Rank::Normal))
-    );
-}
-
-#[test]
-fn parse_defexrank() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#DEFEXRANK 3", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::DefExRank(3.0))
-    );
-}
-
-#[test]
-fn parse_total() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TOTAL 300", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Gameplay(BmsHeaderGameplay::Total(300.0)));
-}
-
-#[test]
-fn parse_volwav() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#VOLWAV 100", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::VolWav(100.0))
-    );
-}
-
-#[test]
-fn parse_lntype() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#LNTYPE 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::LnType(LnNotation::Rdm))
-    );
-}
-
-#[test]
-fn parse_lnobj() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#LNOBJ 01", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::LnObj(
-            LnObjIndex::try_from("01").unwrap()
-        ))
-    );
-}
-
-#[test]
-fn parse_lnmode() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#LNMODE 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::LnMode(LnMode::Ln))
-    );
-}
-
-#[test]
-fn parse_oct() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#OCT 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Gameplay(BmsHeaderGameplay::OctFp));
-}
-
-#[test]
-fn parse_fp() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#FP 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Gameplay(BmsHeaderGameplay::OctFp));
-}
-
-#[test]
-fn parse_octfp() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#OCT/FP 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Gameplay(BmsHeaderGameplay::OctFp));
-}
-
-#[test]
-fn parse_option() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#OPTION -R", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Option("-R".parse().unwrap()))
-    );
-}
-
-#[test]
-fn parse_changeoption() {
-    let result =
-        bmsrs_bms_values::BmsHeader::parse("#CHANGEOPTION01 774:HIDDEN_STEALTH", &['#', '%'])
-            .unwrap()
-            .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::ChangeOption {
-            id: ChangeOptionIndex::try_from("01").unwrap(),
-            value: "774:HIDDEN_STEALTH".to_owned()
-        })
-    );
-}
-
-#[test]
-fn parse_stagefile() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STAGEFILE stage.png", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::StageFile("stage.png".to_owned()))
-    );
-}
-
-#[test]
-fn parse_banner() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BANNER banner.bmp", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::Banner("banner.bmp".to_owned()))
-    );
-}
-
-#[test]
-fn parse_backbmp() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BACKBMP bg.png", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::BackBmp("bg.png".to_owned()))
-    );
-}
-
-#[test]
-fn parse_charfile() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#CHARFILE char.bmp", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::CharFile("char.bmp".to_owned()))
-    );
-}
-
-#[test]
-fn parse_playlevel() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#PLAYLEVEL 12", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::PlayLevel(12.0))
-    );
-}
-
-#[test]
-fn parse_difficulty() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#DIFFICULTY 3", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::Difficulty(
-            "3".parse::<DifficultyLevel>().unwrap()
-        ))
-    );
-}
-
-#[test]
-fn parse_preview() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#PREVIEW preview.ogg", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Display(BmsHeaderDisplay::Preview("preview.ogg".to_owned()))
-    );
-}
-
-#[test]
-fn parse_bpm_global() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BPM 180", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Timing(BmsHeaderTiming::Bpm(180.0)));
-}
-
-#[test]
-fn parse_bpm_global_float() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BPM 180.0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Timing(BmsHeaderTiming::Bpm(180.0)));
-}
-
-#[test]
-fn parse_basebpm() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BASEBPM 180", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::Timing(BmsHeaderTiming::BaseBpm(180.0)));
-}
-
-#[test]
-fn parse_wavcmd() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 01 05 100", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
+fn wavcmd_is_not_confused_as_a_wav_indexed_definition() {
+    // WAVCMD must win over the indexed WAV definition match, even though both
+    // start with `#WAV`.
+    let wavcmd = |command: WavCmdKind, id: &str, value: u32| {
         BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd {
             params: WavCmdParams {
-                command: WavCmdKind::Volume,
-                wav_index: "05".parse().unwrap(),
-                value: 100,
-            }
+                command,
+                wav_index: WavIndex::try_from(id).unwrap(),
+                value,
+            },
         })
-    );
+    };
+    assert_parses_to(&[("#WAVCMD 00 01 100", wavcmd(WavCmdKind::Pitch, "01", 100))]);
 }
 
 #[test]
-fn parse_cdda() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#CDDA track01.bin", &['#', '%'])
+fn wavcmd_pitch_range_applies_only_to_the_pitch_command() {
+    // The volume command (01) is not subject to the pitch range.
+    let parsed = BmsHeader::parse("#WAVCMD 01 01 200", &['#', '%'])
         .unwrap()
         .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::Cdda("track01.bin".to_owned()))
-    );
-}
-
-#[test]
-fn parse_midifile() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#MIDIFILE song.mid", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::Midifile("song.mid".to_owned()))
-    );
-}
-
-#[test]
-fn parse_path_wav() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#PATH_WAV ./sounds/", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::PathWav("./sounds/".to_owned()))
-    );
-}
-
-#[test]
-fn parse_poorbga() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#POORBGA 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Default))
-    );
-}
-
-#[test]
-fn parse_poorbga_overlay() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#POORBGA 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Overlay))
-    );
-}
-
-#[test]
-fn parse_poorbga_hidden() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#POORBGA 2", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::PoorBga(PoorBgaMode::Hidden))
-    );
-}
-
-#[test]
-fn parse_poorbga_invalid_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#POORBGA 3", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_videofile() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#VIDEOFILE bg.avi", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::VideoFile("bg.avi".to_owned()))
-    );
-}
-
-#[test]
-fn parse_movie() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#MOVIE intro.mpg", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Movie("intro.mpg".to_owned()))
-    );
-}
-
-#[test]
-fn parse_extchr() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ExtChr extra", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::ExtChr("extra".to_owned()))
-    );
-}
-
-#[test]
-fn parse_random() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#RANDOM 10", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::Random(10))
-    );
-}
-
-#[test]
-fn parse_setrandom() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SETRANDOM 5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::SetRandom(5))
-    );
-}
-
-#[test]
-fn parse_if() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#IF 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::ControlFlow(BmsHeaderControlFlow::If(1)));
-}
-
-#[test]
-fn parse_elseif() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ELSEIF 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::ElseIf(0))
-    );
-}
-
-#[test]
-fn parse_else() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ELSE", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::ControlFlow(BmsHeaderControlFlow::Else));
-}
-
-#[test]
-fn parse_endif() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ENDIF", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::ControlFlow(BmsHeaderControlFlow::EndIf));
-}
-
-#[test]
-fn parse_endrandom() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ENDRANDOM", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::EndRandom)
-    );
-}
-
-#[test]
-fn parse_switch() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SWITCH 3", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::Switch(3))
-    );
-}
-
-#[test]
-fn parse_setswitch() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SETSWITCH 2", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::SetSwitch(2))
-    );
-}
-
-#[test]
-fn parse_case() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#CASE 1", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::Case(1))
-    );
-}
-
-#[test]
-fn parse_skip() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SKIP", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::ControlFlow(BmsHeaderControlFlow::Skip));
-}
-
-#[test]
-fn parse_def() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#DEF", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(result, BmsHeader::ControlFlow(BmsHeaderControlFlow::Def));
-}
-
-#[test]
-fn parse_endsw() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ENDSW", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::EndSwitch)
-    );
-}
-
-#[test]
-fn parse_endswitch_alias() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ENDSWITCH", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::EndSwitch)
-    );
-}
-
-#[test]
-fn parse_wav_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAV01 kick.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::Wav {
-            id: WavIndex::try_from("01").unwrap(),
-            filename: "kick.wav".to_owned()
-        })
-    );
-}
-
-#[test]
-fn parse_wav_36ary_index() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAV2A snare.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::Wav {
-            id: WavIndex::try_from("2A").unwrap(),
-            filename: "snare.wav".to_owned()
-        })
-    );
-}
-
-#[test]
-fn parse_exwav_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 extra.ogg", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.filename, "extra.ogg");
-        assert!(params.pan.is_none());
-        assert!(params.volume.is_none());
-        assert!(params.frequency.is_none());
-    } else {
-        panic!("expected ExWav variant");
-    }
-}
-
-#[test]
-fn parse_exwav_with_flags() {
-    let result =
-        bmsrs_bms_values::BmsHeader::parse("#EXWAV01 pvf -100 -50 440 sound.wav", &['#', '%'])
-            .unwrap()
-            .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.pan, Some(-100));
-        assert_eq!(params.volume, Some(-50));
-        assert_eq!(params.frequency, Some(440));
-        assert_eq!(params.filename, "sound.wav");
-    } else {
-        panic!("expected ExWav variant");
-    }
-}
-
-#[test]
-fn parse_bmp_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BMP01 bg.bmp", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bmp {
-            id: BmpIndex::try_from("01").unwrap(),
-            filename: "bg.bmp".to_owned()
-        })
-    );
-}
-
-#[test]
-fn parse_exbmp_indexed() {
-    let result =
-        bmsrs_bms_values::BmsHeader::parse("#EXBMP01 255,0,128,64 overlay.png", &['#', '%'])
-            .unwrap()
-            .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::ExBmp { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.a, 255);
-        assert_eq!(params.r, 0);
-        assert_eq!(params.g, 128);
-        assert_eq!(params.b, 64);
-        assert_eq!(params.filename, "overlay.png");
-    } else {
-        panic!("expected ExBmp variant");
-    }
-}
-
-#[test]
-fn parse_bga_single_digit_coordinates_succeeds() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BGA01 1 0 0 9 8 1 2", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bga { params, .. }) = result {
-        assert_eq!(params.bmp_index, 1);
-        assert_eq!(params.x2, 9);
-        assert_eq!(params.y2, 8);
-    } else {
-        panic!("expected Bga variant");
-    }
-}
-
-#[test]
-fn parse_bga_negative_coordinates_succeeds() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BGA01 02 -10 -20 100 200 5 15", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bga { params, .. }) = result {
-        assert_eq!(params.x1, -10);
-        assert_eq!(params.y1, -20);
-    } else {
-        panic!("expected Bga variant");
-    }
-}
-
-#[test]
-fn parse_bga_zero_width_succeeds() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BGA01 02 50 50 50 100 0 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bga { params, .. }) = result {
-        assert_eq!(params.x1, 50);
-        assert_eq!(params.x2, 50);
-        assert_eq!(params.dx, 0);
-        assert_eq!(params.dy, 0);
-    } else {
-        panic!("expected Bga variant");
-    }
-}
-
-#[test]
-fn parse_bga_large_coordinates_succeeds() {
-    let result =
-        bmsrs_bms_values::BmsHeader::parse("#BGA01 02 0 0 4095 8191 999 -999", &['#', '%'])
-            .unwrap()
-            .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bga { params, .. }) = result {
-        assert_eq!(params.x2, 4095);
-        assert_eq!(params.y2, 8191);
-        assert_eq!(params.dx, 999);
-        assert_eq!(params.dy, -999);
-    } else {
-        panic!("expected Bga variant");
-    }
-}
-
-#[test]
-fn parse_bga_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BGA01 02 0 0 100 100 10 20", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Bga { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.bmp_index, 2);
-        assert_eq!(params.x1, 0);
-        assert_eq!(params.y1, 0);
-        assert_eq!(params.x2, 100);
-        assert_eq!(params.y2, 100);
-        assert_eq!(params.dx, 10);
-        assert_eq!(params.dy, 20);
-    } else {
-        panic!("expected Bga variant");
-    }
-}
-
-#[test]
-fn parse_at_bga_zero_width_height_succeeds() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#@BGA01 03 5 10 0 0 0 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::AtBga { params, .. }) = result {
-        assert_eq!(params.sx, 5);
-        assert_eq!(params.sy, 10);
-        assert_eq!(params.w, 0);
-        assert_eq!(params.h, 0);
-    } else {
-        panic!("expected AtBga variant");
-    }
-}
-
-#[test]
-fn parse_at_bga_negative_dx_dy_succeeds() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#@BGA01 03 5 10 200 150 -5 -10", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::AtBga { params, .. }) = result {
-        assert_eq!(params.dx, -5);
-        assert_eq!(params.dy, -10);
-    } else {
-        panic!("expected AtBga variant");
-    }
-}
-
-#[test]
-fn parse_at_bga_large_dimensions() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#@BGA01 03 5 10 4095 8191 0 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::AtBga { params, .. }) = result {
-        assert_eq!(params.sx, 5);
-        assert_eq!(params.sy, 10);
-        assert_eq!(params.w, 4095);
-        assert_eq!(params.h, 8191);
-    } else {
-        panic!("expected AtBga variant");
-    }
-}
-
-#[test]
-fn parse_at_bga_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#@BGA01 03 5 10 200 150 0 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::AtBga { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.bmp_index, 3);
-        assert_eq!(params.sx, 5);
-        assert_eq!(params.sy, 10);
-        assert_eq!(params.w, 200);
-        assert_eq!(params.h, 150);
-    } else {
-        panic!("expected AtBga variant");
-    }
-}
-
-#[test]
-fn parse_swbga_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse(
-        "#SWBGA01 30:60:1:0:255,0,0,128 pattern.bmp",
-        &['#', '%'],
-    )
-    .unwrap()
-    .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::SwBga { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.fr, 30);
-        assert_eq!(params.time, 60);
-        assert_eq!(params.line, 1);
-        assert!(!params.r#loop);
-        assert_eq!(params.a, 255);
-        assert_eq!(params.r, 0);
-        assert_eq!(params.g, 0);
-        assert_eq!(params.b, 128);
-        assert_eq!(params.pattern, "pattern.bmp");
-    } else {
-        panic!("expected SwBga variant");
-    }
-}
-
-#[test]
-fn parse_argb_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ARGB01 128,255,0,64", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Argb { id, params }) = result {
-        assert_eq!(id.as_str(), "01");
-        assert_eq!(params.a, 128);
-        assert_eq!(params.r, 255);
-        assert_eq!(params.g, 0);
-        assert_eq!(params.b, 64);
-    } else {
-        panic!("expected Argb variant");
-    }
-}
-
-#[test]
-fn parse_bga_invalid_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BGA01 bad", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_argb_invalid_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#ARGB01 bad", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_seek_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SEEK01 1.5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefVisual(BmsHeaderResDefVisual::Seek {
-            id: SeekIndex::try_from("01").unwrap(),
-            value: 1.5
-        })
-    );
-}
-
-#[test]
-fn parse_bpm_def_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BPM01 180.0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::BpmDef {
-            id: BpmIndex::try_from("01").unwrap(),
-            value: 180.0
-        })
-    );
-}
-
-#[test]
-fn parse_stop_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STOP01 192", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::StopDef {
-            id: StopIndex::try_from("01").unwrap(),
-            value: 192.0
-        })
-    );
-}
-
-#[test]
-fn parse_scroll_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SCROLL01 1.5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::ScrollDef {
-            id: ScrollIndex::try_from("01").unwrap(),
-            value: 1.5
-        })
-    );
-}
-
-#[test]
-fn parse_speed_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#SPEED01 2.0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::SpeedDef {
-            id: SpeedIndex::try_from("01").unwrap(),
-            value: 2.0
-        })
-    );
+    assert!(matches!(
+        parsed,
+        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd { .. })
+    ));
 }
 
 #[test]
 fn colon_separated_indexed_definitions_parse() {
-    let cases = [
+    assert_parses_to(&[
         (
             "#BPM0A:240",
             BmsHeader::Timing(BmsHeaderTiming::BpmDef {
@@ -1061,18 +738,12 @@ fn colon_separated_indexed_definitions_parse() {
                 value: 2.0,
             }),
         ),
-    ];
-    for (line, expected) in cases {
-        let result = bmsrs_bms_values::BmsHeader::parse(line, &['#', '%'])
-            .unwrap()
-            .unwrap();
-        assert_eq!(result, expected, "line: {line}");
-    }
+    ]);
 }
 
 #[test]
 fn colon_separated_plain_commands_parse() {
-    let cases = [
+    assert_parses_to(&[
         (
             "#TITLE:My Song",
             BmsHeader::Metadata(BmsHeaderMetadata::Title("My Song".to_owned())),
@@ -1085,631 +756,34 @@ fn colon_separated_plain_commands_parse() {
             "#TOTAL:100",
             BmsHeader::Gameplay(BmsHeaderGameplay::Total(100.0)),
         ),
-    ];
-    for (line, expected) in cases {
-        let result = bmsrs_bms_values::BmsHeader::parse(line, &['#', '%'])
-            .unwrap()
-            .unwrap();
-        assert_eq!(result, expected, "line: {line}");
-    }
+    ]);
 }
 
 #[test]
 fn colon_separator_tolerates_space_before_value() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STOP01: 192", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
+    assert_parses_to(&[(
+        "#STOP01: 192",
         BmsHeader::Timing(BmsHeaderTiming::StopDef {
             id: StopIndex::try_from("01").unwrap(),
             value: 192.0,
-        })
-    );
+        }),
+    )]);
 }
 
 #[test]
 fn colon_in_value_after_whitespace_is_kept() {
-    let result = bmsrs_bms_values::BmsHeader::parse(
-        "#SWBGA01 30:60:1:0:255,0,0,128 pattern.bmp",
-        &['#', '%'],
-    )
-    .unwrap()
-    .unwrap();
+    // SWBGA's own colons stay in the value: only the first separator splits.
+    let parsed = BmsHeader::parse("#SWBGA01 30:60:1:0:255,0,0,128 pattern.bmp", &['#', '%'])
+        .unwrap()
+        .unwrap();
     assert!(matches!(
-        result,
+        parsed,
         BmsHeader::ResDefVisual(BmsHeaderResDefVisual::SwBga { .. })
     ));
 }
 
 #[test]
-fn unknown_command_with_colon_is_not_a_header() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#FOOBAR01:x", &['#', '%']).unwrap();
-    assert_eq!(result, None);
-}
-
-#[test]
-fn percent_command_with_colon_is_not_a_header() {
-    let result = bmsrs_bms_values::BmsHeader::parse("%URL:x", &['#', '%']).unwrap();
-    assert_eq!(result, None);
-}
-
-#[test]
-fn parse_exrank_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#EXRANK01 5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::ExRank {
-            id: ExRankIndex::try_from("01").unwrap(),
-            value: 5.0
-        })
-    );
-}
-
-#[test]
-fn wavcmd_not_confused_as_wav_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 00 01 100", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd {
-            params: WavCmdParams {
-                command: WavCmdKind::Pitch,
-                wav_index: "01".parse().unwrap(),
-                value: 100,
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_unknown_header() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#MYEXT abc123", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Fallback(BmsHeaderFallback {
-            prefix: '#',
-            command: "MYEXT".to_owned(),
-            value: "abc123".to_owned(),
-        })
-    );
-}
-
-#[test]
-fn parse_unknown_percent_header() {
-    let result = bmsrs_bms_values::BmsHeader::parse("%CUSTOM x", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Fallback(BmsHeaderFallback {
-            prefix: '%',
-            command: "CUSTOM".to_owned(),
-            value: "x".to_owned(),
-        })
-    );
-}
-
-#[test]
-fn format_header_forwards_domain_and_fallback() {
-    // A domain variant forwards to the sub-enum's derive-generated
-    // `format_header`, which keeps the `#` prefix.
-    let known = bmsrs_bms_values::BmsHeader::parse("#TITLE My Song", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        known.format_header(),
-        ("#TITLE".to_owned(), "My Song".to_owned())
-    );
-
-    // The fallback variant formats its own captured pair with the prefix
-    // restored, so every variant comes back with its `#`.
-    let unknown = bmsrs_bms_values::BmsHeader::parse("#MYEXT abc123", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        unknown.format_header(),
-        ("#MYEXT".to_owned(), "abc123".to_owned())
-    );
-}
-
-#[test]
-fn empty_line_returns_none() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn whitespace_only_returns_none() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("   ", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn comment_line_returns_none() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("// comment", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn just_hash_returns_none() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("#", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn just_percent_returns_none() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("%", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn case_insensitive_title() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#title lowercase", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Title("lowercase".to_owned()))
-    );
-}
-
-#[test]
-fn case_insensitive_wav() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#wav01 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::Wav {
-            id: WavIndex::try_from("01").unwrap(),
-            filename: "sound.wav".to_owned()
-        })
-    );
-}
-
-#[test]
-fn value_with_multiple_spaces() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#TITLE   My   Song", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Title("My   Song".to_owned()))
-    );
-}
-
-#[test]
-fn non_header_line() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("just some text", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn channel_line_not_confused() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("#00111:1122", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn hash_comment_line() {
-    assert_eq!(
-        bmsrs_bms_values::BmsHeader::parse("## just a comment", &['#', '%']).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn invalid_player_returns_error() {
-    assert!(bmsrs_bms_values::BmsHeader::parse("#PLAYER xyz", &['#', '%']).is_err());
-}
-
-#[test]
-fn invalid_difficulty_returns_error() {
-    assert!(bmsrs_bms_values::BmsHeader::parse("#DIFFICULTY 0", &['#', '%']).is_err());
-}
-
-#[test]
-fn invalid_rank_returns_error() {
-    assert!(bmsrs_bms_values::BmsHeader::parse("#RANK abc", &['#', '%']).is_err());
-}
-
-#[test]
-fn invalid_wav_index_returns_error() {
-    assert!(bmsrs_bms_values::BmsHeader::parse("#WAV!! file.wav", &['#', '%']).is_err());
-}
-
-#[test]
-fn invalid_bpm_returns_error() {
-    assert!(bmsrs_bms_values::BmsHeader::parse("#BPM notanumber", &['#', '%']).is_err());
-}
-
-#[test]
-fn parse_exbpm_indexed() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#EXBPM01 180.0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::ExBpm {
-            id: BpmIndex::try_from("01").unwrap(),
-            value: 180.0
-        })
-    );
-}
-
-#[test]
-fn parse_stp_with_position() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP 001.128 500", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::Stp {
-            params: StpParams {
-                measure: 1,
-                position: 128,
-                duration_ms: 500.0
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_stp_without_position() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP 001 500.5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::Stp {
-            params: StpParams {
-                measure: 1,
-                position: 0,
-                duration_ms: 500.5
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_stp_invalid_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP invalid", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_stp_measure_999_accepted() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP 999 500", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::Stp {
-            params: StpParams {
-                measure: 999,
-                position: 0,
-                duration_ms: 500.0
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_stp_measure_over_999_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP 1000 500", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_stp_measure_0_accepted() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#STP 000 500", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Timing(BmsHeaderTiming::Stp {
-            params: StpParams {
-                measure: 0,
-                position: 0,
-                duration_ms: 500.0
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_genre_alias() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#GENLE Pop", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Metadata(BmsHeaderMetadata::Genre("Pop".to_owned()))
-    );
-}
-
-#[test]
-fn parse_random_alias() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#RONDAM 5", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ControlFlow(BmsHeaderControlFlow::Random(5))
-    );
-}
-
-#[test]
-fn parse_base_16() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BASE 16", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Base(BmsBase::Base16))
-    );
-}
-
-#[test]
-fn parse_base_36() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BASE 36", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Base(BmsBase::Base36))
-    );
-}
-
-#[test]
-fn parse_base_62() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BASE 62", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::Gameplay(BmsHeaderGameplay::Base(BmsBase::Base62))
-    );
-}
-
-#[test]
-fn parse_base_unknown_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#BASE 99", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-// #EXWAV parameter range validation
-
-#[test]
-fn parse_exwav_pan_at_bounds() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 p 10000 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r {
-        assert_eq!(params.pan, Some(10000));
-    } else {
-        panic!("expected ExWav variant");
-    }
-
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 p -10000 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r2 {
-        assert_eq!(params.pan, Some(-10000));
-    } else {
-        panic!("expected ExWav variant");
-    }
-}
-
-#[test]
-fn parse_exwav_pan_out_of_range_fallback() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 p 10001 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r, BmsHeader::Fallback(_)));
-
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 p -10001 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r2, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_exwav_volume_at_bounds() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 v 0 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r {
-        assert_eq!(params.volume, Some(0));
-    } else {
-        panic!("expected ExWav variant");
-    }
-
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 v -10000 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r2 {
-        assert_eq!(params.volume, Some(-10000));
-    } else {
-        panic!("expected ExWav variant");
-    }
-}
-#[test]
-fn parse_exwav_volume_positive_fallback() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 v 1 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r, BmsHeader::Fallback(_)));
-}
-#[test]
-fn parse_exwav_frequency_at_bounds() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 f 100 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r {
-        assert_eq!(params.frequency, Some(100));
-    } else {
-        panic!("expected ExWav variant");
-    }
-
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 f 100000 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r2 {
-        assert_eq!(params.frequency, Some(100_000));
-    } else {
-        panic!("expected ExWav variant");
-    }
-}
-#[test]
-fn parse_exwav_frequency_out_of_range_fallback() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 f 99 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r, BmsHeader::Fallback(_)));
-
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 f 100001 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r2, BmsHeader::Fallback(_)));
-}
-#[test]
-fn parse_exwav_multi_flag_pan_out_of_range_fallback() {
-    let r = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 pf 10000 440 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    if let BmsHeader::ResDefAudio(BmsHeaderResDefAudio::ExWav { params, .. }) = r {
-        assert_eq!(params.pan, Some(10000));
-        assert_eq!(params.frequency, Some(440));
-    } else {
-        panic!("expected ExWav variant");
-    }
-
-    // An out-of-range pan makes the whole EXWAV fall back.
-    let r2 = bmsrs_bms_values::BmsHeader::parse("#EXWAV01 pf 10001 440 sound.wav", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(r2, BmsHeader::Fallback(_)));
-}
-
-// #WAVCMD pitch range validation
-
-#[test]
-fn parse_wavcmd_pitch_0_accepted() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 00 01 0", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd {
-            params: WavCmdParams {
-                command: WavCmdKind::Pitch,
-                wav_index: "01".parse().unwrap(),
-                value: 0,
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_wavcmd_pitch_127_accepted() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 00 01 127", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd {
-            params: WavCmdParams {
-                command: WavCmdKind::Pitch,
-                wav_index: "01".parse().unwrap(),
-                value: 127,
-            }
-        })
-    );
-}
-
-#[test]
-fn parse_wavcmd_pitch_128_fallback() {
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 00 01 128", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(result, BmsHeader::Fallback(_)));
-}
-
-#[test]
-fn parse_wavcmd_pitch_0_boundary_still_allows_volume_over_100() {
-    // The volume command (01) is not subject to the pitch range.
-    let result = bmsrs_bms_values::BmsHeader::parse("#WAVCMD 01 01 200", &['#', '%'])
-        .unwrap()
-        .unwrap();
-    assert!(matches!(
-        result,
-        BmsHeader::ResDefAudio(BmsHeaderResDefAudio::WavCmd { .. })
-    ));
-}
-
-#[test]
-fn parse_kaleid_declaration_headers() {
-    use bmsrs_bms_values::{BgaOverflow, BmsHeaderKaleid, SongSoundMode};
-
-    let parse = |line| BmsHeader::parse(line, &['#', '%']).unwrap().unwrap();
-
-    assert_eq!(
-        parse("#LOADINGFILE load.png"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::LoadingFile("load.png".to_owned()))
-    );
-    assert_eq!(
-        parse("#READYFILE ready.png"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::ReadyFile("ready.png".to_owned()))
-    );
-    assert_eq!(
-        parse("#BGAOVERFLOW Y"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::BgaOverflow(BgaOverflow::Up))
-    );
-    assert_eq!(
-        parse("#TARGETHASH abc"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::TargetHash("abc".to_owned()))
-    );
-    assert_eq!(
-        parse("#SOUNDFONT piano.sf2"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::SoundFont("piano.sf2".to_owned()))
-    );
-    assert_eq!(
-        parse("#SONGSOUNDMODE mix"),
-        BmsHeader::Kaleid(BmsHeaderKaleid::SongSoundMode(SongSoundMode::Mix))
-    );
-}
-
-#[test]
 fn option_words_are_typed_and_preserved() {
-    use bmsrs_bms_values::BmsOptionWord;
-
     let header = BmsHeader::parse("#OPTION CONSTANT FORECAST,STRICTMINE", &['#', '%'])
         .unwrap()
         .unwrap();
@@ -1729,37 +803,24 @@ fn option_words_are_typed_and_preserved() {
 }
 
 #[test]
-fn parse_kaleid_conditional_commands() {
-    use bmsrs_bms_values::{BmsConditionOperator, BmsConditionVariable, BmsHeaderConditional};
-
-    let parse = |line| BmsHeader::parse(line, &['#', '%']).unwrap().unwrap();
-
+fn format_header_forwards_domain_and_fallback() {
+    // A domain variant forwards to the sub-enum's derive-generated
+    // `format_header`, which keeps the `#` prefix.
+    let known = BmsHeader::parse("#TITLE My Song", &['#', '%'])
+        .unwrap()
+        .unwrap();
     assert_eq!(
-        parse("#CONDITIONAL 65.5"),
-        BmsHeader::Conditional(BmsHeaderConditional::Conditional(65.5))
+        known.format_header(),
+        ("#TITLE".to_owned(), "My Song".to_owned())
     );
-    let BmsHeader::Conditional(BmsHeaderConditional::When(condition)) = parse("#WHEN MISS>=100")
-    else {
-        panic!("expected WHEN");
-    };
-    assert_eq!(condition.variable, BmsConditionVariable::Miss);
-    assert_eq!(condition.operator, BmsConditionOperator::GreaterEqual);
-    assert_eq!(condition.value, 100.0);
 
-    let BmsHeader::Conditional(BmsHeaderConditional::ElseWhen(gauge_condition)) =
-        parse("#ELSEWHEN GAUGE<30")
-    else {
-        panic!("expected ELSEWHEN");
-    };
-    assert_eq!(gauge_condition.variable, BmsConditionVariable::Gauge);
-    assert_eq!(gauge_condition.operator, BmsConditionOperator::Less);
-
+    // The fallback variant formats its own captured pair with the prefix
+    // restored, so every variant comes back with its `#`.
+    let unknown = BmsHeader::parse("#MYEXT abc123", &['#', '%'])
+        .unwrap()
+        .unwrap();
     assert_eq!(
-        parse("#DEFAULT"),
-        BmsHeader::Conditional(BmsHeaderConditional::Default)
-    );
-    assert_eq!(
-        parse("#ENDCONDITIONAL"),
-        BmsHeader::Conditional(BmsHeaderConditional::EndConditional)
+        unknown.format_header(),
+        ("#MYEXT".to_owned(), "abc123".to_owned())
     );
 }
