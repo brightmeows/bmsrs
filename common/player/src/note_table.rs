@@ -240,10 +240,9 @@ impl NoteTable {
     }
 
     /// Return note points in `range`, sorted by tick.
-    pub fn notes_in_range(&self, range: impl RangeBounds<u64>) -> impl Iterator<Item = &NotePoint> {
+    pub fn notes_in_range(&self, range: impl RangeBounds<u64>) -> &[NotePoint] {
         let (start, end) = self.range_indices(range);
-        let points: &[NotePoint] = self.points.get(start..end).map_or(&[], |slice| slice);
-        points.iter()
+        self.points.get(start..end).map_or(&[], |slice| slice)
     }
 
     /// Return the note ref for `point` in the chart's event vector.
@@ -422,7 +421,7 @@ mod tests {
             NoteRole::Normal,
         )];
         let table = NoteTable::build(&events);
-        assert_eq!(table.notes_in_range(..).count(), 1);
-        assert_eq!(table.notes_in_range(..=u64::MAX).count(), 1);
+        assert_eq!(table.notes_in_range(..).len(), 1);
+        assert_eq!(table.notes_in_range(..=u64::MAX).len(), 1);
     }
 }

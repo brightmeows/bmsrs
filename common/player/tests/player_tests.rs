@@ -258,7 +258,7 @@ fn player_events_in_range_reverse_range_is_empty() {
     assert_eq!(player.events_in_range(480..240).len(), 0);
     assert_eq!(player.events_in_range(480..=240).len(), 0);
     assert_eq!(player.events_in_range(240..240).len(), 0);
-    assert_eq!(player.notes_in_range(480..240).count(), 0);
+    assert_eq!(player.notes_in_range(480..240).len(), 0);
 }
 
 #[test]
@@ -268,7 +268,8 @@ fn player_notes_in_range() {
 
     let notes: Vec<_> = player
         .notes_in_range(..)
-        .map(|note| note.point().tick)
+        .iter()
+        .map(|note| note.tick)
         .collect();
     assert_eq!(notes, vec![480]);
 }

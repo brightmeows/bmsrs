@@ -277,15 +277,13 @@ impl<T: NoteExt, C: CustomEvent> Player<T, C> {
         self.events_in_range(tick.saturating_add(1)..).first()
     }
 
-    /// Return note refs in `range`.
-    pub fn notes_in_range(
-        &self,
-        range: impl RangeBounds<u64>,
-    ) -> impl Iterator<Item = NoteRef<'_, T, C>> {
-        let events = self.chart.data().events();
-        self.note_table
-            .notes_in_range(range)
-            .map(move |point| NoteTable::note_ref(point, events))
+    /// Return note points in `range`, sorted by tick.
+    ///
+    /// The same slice shape as [`Self::events_in_range`], so one loop can
+    /// range over both queries without conversion. For the source event of a
+    /// single note, use [`Self::note`].
+    pub fn notes_in_range(&self, range: impl RangeBounds<u64>) -> &[NotePoint] {
+        self.note_table.notes_in_range(range)
     }
 
     /// Return a note ref by stable id.
