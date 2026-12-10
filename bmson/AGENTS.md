@@ -13,8 +13,8 @@ need to pre-cut sound effects.
 
 ```mermaid
 flowchart LR
-    JSON[".bmson (JSON)"] --> Def[bmsrs-bmson-model]
-    Def --> Proc[bmsrs-bmson-processor]
+    JSON[".bmson (JSON)"] --> Def[bmsrs-bmson model]
+    Def --> Proc[bmsrs-bmson processor]
     Proc --> Chart["Chart&lt;T&gt;"]
 ```
 
@@ -31,11 +31,10 @@ callers that deserialize into `v0::Bmson` or `v1::Bmson` on purpose.
 
 | Principle | Meaning |
 |-----------|---------|
-| Type definition and parsing combined | `bmsrs-bmson-model` owns both the schema types and the parse entry `Bmson::from_json`; there is no separate parsing crate |
+| Type definition and parsing combined | the `model` module owns both the schema types and the parse entry `Bmson::from_json`; there is no separate parsing crate |
 | Mode families decoupled | `Layout` zero-sized types decouple key mapping; `mode_hint` decides dispatch |
 | Audio pre-slicing | `SoundChannel` is pre-sliced at startup into an array of `AudioAsset`s, looked up by index at runtime |
 
 ## Tests
 
-Completion: `cargo test -p bmsrs-bmson-model` and
-`cargo test -p bmsrs-bmson-processor` green.
+Completion: `cargo test -p bmsrs-bmson` green.

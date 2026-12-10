@@ -12,7 +12,7 @@ reference resolution (WAV/BPM), and table lookup (def tables) all live here. See
 `Processed` carries the chart and one derived sidecar; recoverable diagnostics
 come back in the `diagnostics` list of the `bmsrs_pipeline::Outcome` wrapper.
 Raw `Bms` values the chart does not convert are not copied into the result:
-the caller already holds the `Bms` and reads `bms.gameplay` / `bms.audio`.
+the caller already holds the `Bms` and reads `bms.gameplay()` / `bms.audio()`.
 
 | Field | Content |
 |-------|---------|
@@ -82,12 +82,12 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 The following fields are parsed by the parser into `Bms` but **deliberately not**
 converted into `Chart` by the processor. Their semantics belong to
 engine-specific judging, life, and playback logic, which is the consumer's
-player layer's responsibility. Raw values stay in `Bms.gameplay` /
+player layer's responsibility. Raw values stay in the `Bms` header lists (`bms.gameplay()`,
 `Bms.audio`, and the corresponding `Chart` slots stay `None`.
 
 | Field | Source | Why deferred |
 |-------|--------|--------------|
-| `gameplay.ex_rank_defs` | `#EXRANKxx` | The A0 channel resolves its references into `Event::JudgeRank` percentages; the raw table stays in `Bms.gameplay.ex_rank_defs` for the judgment system's `#DEFEXRANK` multiplication design |
+| `gameplay.ex_rank_defs` | `#EXRANKxx` | The A0 channel resolves its references into `Event::JudgeRank` percentages; the raw table stays reachable through `bms.gameplay().ex_rank_defs()` for the judgment system's `#DEFEXRANK` multiplication design |
 | `audio.ex_wav_params` / `wav_cmd` / `cdda` / `midifile` | audio definitions | The core `AudioAsset` carries only paths and slices; the remaining parameters stay in `Bms.audio` |
 
 ## Known limitations

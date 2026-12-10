@@ -48,11 +48,10 @@ repository does not vendor these external documents.
 |-------|------------|--------|
 | BMS bytes | `bmsrs-source`, `bmsrs-bms-syntax`, `bmsrs-bms-parser` | `Bms` |
 | `Bms` | `bmsrs-bms-processor` | `Chart` |
-| BMSON JSON | `bmsrs-bmson-model`, `bmsrs-bmson-processor` | `Chart` |
+| BMSON JSON | `bmsrs-bmson` | `Chart` |
 | `Chart` | `bmsrs-player` | timeline queries |
 
-`bmsrs-bms-analysis` consumes the CST directly, providing diagnostics, a symbol index,
-and editor data. `bmsrs-bms-writer` rewrites `Bms` canonically as BMS text.
+`bmsrs-bms-model` carries the canonical BMS text writer alongside the model.
 
 ## Crates
 
@@ -61,13 +60,10 @@ and editor data. `bmsrs-bms-writer` rewrites `Bms` canonically as BMS text.
 | `bmsrs-bms-syntax` | BMS syntax layer: rowan CST, lexing, control-flow queries |
 | `bmsrs-bms-values` | BMS single-line syntax and typed values |
 | `bmsrs-bms-values-derive` | `#[derive(BmsTokenAttr)]` and `#[derive(BmsIndexNewtype)]` proc-macro |
-| `bmsrs-bms-model` | BMS whole-file model: metadata, timing, resources, and messages |
+| `bmsrs-bms-model` | BMS whole-file model: header lists, messages, and the canonical writer |
 | `bmsrs-bms-parser` | BMS semantic layer: CST to `Bms` |
 | `bmsrs-bms-processor` | `Bms` to `Chart` |
-| `bmsrs-bms-writer` | canonical rewrite of `Bms` as BMS text |
-| `bmsrs-bms-analysis` | diagnostics, symbol index, and editor data |
-| `bmsrs-bmson-model` | BMSON v0, v1, and v2 type definitions |
-| `bmsrs-bmson-processor` | `Bmson` to `Chart` |
+| `bmsrs-bmson` | BMSON schemas (legacy v0/v1 private, upgraded on read) and `Bmson` to `Chart` |
 | `bmsrs-source` | format-neutral source-text layer: bytes, encoding, line index, byte-preserving render; read by both pipelines |
 | `bmsrs-chart` | format-agnostic `Chart<T>` central IR |
 | `bmsrs-player` | pure simulation layer for `Chart` |

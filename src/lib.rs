@@ -510,7 +510,7 @@ pub mod raw {
         }
     }
 
-    /// The BMSON pipeline crates, one module per crate under `bmson/`.
+    /// The BMSON pipeline modules of the merged `bmsrs-bmson` crate.
     #[cfg(feature = "bmson")]
     pub mod bmson {
         /// BMSON model.

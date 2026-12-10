@@ -15,9 +15,6 @@ each crate's crate-level doc states its role.
 > architectural changes and breaking API changes only require confirmation
 > from the user.
 
-`bms-lsp` lives in a separate repository:
-<https://github.com/brightmeows/bms-lsp>. It pins this workspace's
-`bmsrs-bms-analysis` and `bmsrs-bms-syntax` at their published versions.
 
 External dependencies are managed through `[workspace.dependencies]`; do not
 specify versions in individual crate `Cargo.toml` files. Internal
@@ -83,7 +80,8 @@ body is a single delegation to it and the receiver would be the only argument
 (`bms::write` is `Writer::write`). The condition is that no second
 implementation exists to keep in sync.
 
-A zero-sized namespace type (`Processor` in each processor crate, `Writer`)
+A zero-sized namespace type (`Processor` in each processor crate, `Writer`
+in the model crate)
 groups operations that share a parameter set or a conversion process; it is not
 a builder. Builder means a type with a terminal method that consumes it, and
 `MessagesBuilder` is the only one in the workspace.
@@ -164,7 +162,6 @@ Deferred interface work, with the trigger that reopens it:
 | Item | What deferring costs today | Trigger |
 |------|---------------------------|---------|
 | A recoverable-warning channel for `bmson::parse_str` | a tool handling both formats branches on the return shape, since `bms::parse` returns `Outcome` and `bmson::parse_str` does not | BMSON parsing produces its first recoverable warning |
-| `analysis::SymbolId` reuses `values::BmsIndex` | two `[u8; 2]` index newtypes with different case policies | a third index newtype appears |
 | `#[non_exhaustive]` on `DiagnosticCode`, `SourceFormat`, and `SymbolKind` | every added variant breaks a downstream exhaustive match; free before 1.0 | 1.0, where semver starts to matter |
 
 ### Format sources

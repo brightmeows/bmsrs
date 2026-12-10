@@ -4,9 +4,8 @@
 
 BMS single-line syntax and typed values: headers/messages, index types,
 single-line parsing and encoding. It does not own whole-file loops and does not
-build a CST; `bmsrs-bms-syntax` owns whole-file structure, `bmsrs-bms-parser`
-owns CST to `Bms`, and `bmsrs-bms-analysis` reuses this crate's value types
-directly.
+build a CST; `bmsrs-bms-syntax` owns whole-file structure and `bmsrs-bms-parser`
+owns CST to `Bms`.
 
 ## Three-layer parsing
 
