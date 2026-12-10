@@ -5,8 +5,8 @@
 //!
 //! | Version | Status | Distinguishing features |
 //! |---|---|---|
-//! | v0.2.1 (legacy) | [`v0`] submodule | CamelCase field names; unified `EventNote`; `BarLine` has a `k` field |
-//! | v1.0.0 | [`v1`] submodule | `snake_case` field names; flat `Bmson` object |
+//! | v0.2.1 (legacy) | private `v0` submodule | CamelCase field names; unified `EventNote`; `BarLine` has a `k` field |
+//! | v1.0.0 | private `v1` submodule | `snake_case` field names; flat `Bmson` object |
 //! | v2.0.0-rc1 | this module | split into `SongInfo` + `ChartInfo` + `ChartData` |
 //!
 //! # Version conversion
@@ -22,23 +22,23 @@
 //! [`Bmson::from_json`] detects the version from the top-level `"version"`
 //! field and returns the root schema: v2 text deserializes directly, and v0
 //! or v1 text deserializes into its own schema and upgrades through
-//! `TryFrom`. The legacy types stay public for callers that need them as
-//! written.
+//! `TryFrom`. The legacy schemas are private implementation details; callers
+//! observe them only through the upgrade.
 //!
 //! # Module layout
 //!
 //! | Module | Content |
 //! |---|---|
-//! | [`v0`] | v0.2.1-specific types (`EventNote`, `BarLine` with `k`, and so on) |
-//! | [`v1`] | v1.0.0-specific types (flat `Bmson`, `BmsonInfo`, and so on) |
+//! | private `v0` | v0.2.1-specific types (`EventNote`, `BarLine` with `k`, and so on) |
+//! | private `v1` | v1.0.0-specific types (flat `Bmson`, `BmsonInfo`, and so on) |
 //! | this module | v2.0.0-rc1 types (`Bmson`, `SongInfo`, `ChartInfo`, `ChartData`) |
 //!
 //! Types shared across versions ([`NoteEvent`], [`BpmEvent`], [`BGA`], and so
 //! on) are re-exported from the crate root and defined in the internal `common`
 //! module.
 
-pub mod v0;
-pub mod v1;
+mod v0;
+mod v1;
 
 mod common;
 mod kaleid;
@@ -500,8 +500,8 @@ impl Bmson {
     /// The version comes from [`DetectedVersion::detect`]. A v0 or v1
     /// document deserializes into its own schema and upgrades through
     /// `TryFrom`, so the result is always a v2 [`Bmson`]. Callers that need
-    /// the legacy types as written deserialize into [`v0::Bmson`] or
-    /// [`v1::Bmson`] directly.
+    /// the legacy types as written deserialize into the private `v0::Bmson`
+    /// or `v1::Bmson` directly.
     ///
     /// A document with no `"version"` field is tried as v0.21: the legacy
     /// schema has no version field, and bmspec leaves this case to the
@@ -674,3 +674,15 @@ pub(crate) const fn ln_mode_to_type_hint(lt: LnMode) -> LnType {
         LnMode::Hln => LnType::Hln,
     }
 }
+
+#[cfg(test)]
+mod bga_sequence_tests;
+
+#[cfg(test)]
+mod conversion_tests;
+
+#[cfg(test)]
+mod v0_v1_conversion_tests;
+
+#[cfg(test)]
+mod version_detection_tests;

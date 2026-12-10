@@ -372,8 +372,8 @@ impl NoteEvent {
 ///
 /// # Field naming
 ///
-/// The root module uses the **v2** field name `note_events`. The [`crate::v1`]
-/// module has its own [`SoundChannel`](crate::v1::SoundChannel) using the v1 field
+/// The root module uses the **v2** field name `note_events`. The private
+/// `v1` module has its own `SoundChannel` using the v1 field
 /// name `notes` (through a `#[serde(rename = "notes")]` alias).
 ///
 /// # Slicing behavior
@@ -431,7 +431,8 @@ impl SoundChannel {
 ///
 /// # Errata
 ///
-/// v0.2.1 has an extra `k` field (now removed). Use [`crate::v0::BarLine`] when
+/// v0.2.1 has an extra `k` field (now removed). Use the private v0
+/// `BarLine` when
 /// roundtripping through v0.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Copy, Serialize, Deserialize)]
 pub struct BarLine {

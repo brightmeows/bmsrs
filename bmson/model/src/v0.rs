@@ -465,6 +465,6 @@ impl TryFrom<crate::Bmson> for Bmson {
 /// Used when converting the root [`Bmson`] to [`v0::Bmson`](Bmson), mapping
 /// empty `&str` fields to `None` so they serialize as absent.
 #[must_use]
-pub(crate) fn some_if_nonempty(s: String) -> Option<String> {
+fn some_if_nonempty(s: String) -> Option<String> {
     if s.is_empty() { None } else { Some(s) }
 }
