@@ -506,7 +506,7 @@ pub mod raw {
 
         /// BMS writer.
         pub mod writer {
-            pub use bmsrs_bms_writer::*;
+            pub use bmsrs_bms_model::writer::*;
         }
     }
 

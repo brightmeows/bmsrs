@@ -17,5 +17,13 @@ bmsrs-bms-values.workspace = true
 bmsrs-pipeline.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+# Path-only: cargo publish resolves dev-dependencies from the registry while
+# packaging, and release-plz orders releases without dev-dependencies, so a
+# version requirement would fail when this crate publishes before them.
+bmsrs-bms-parser = { path = "../parser" }
+bmsrs-bms-syntax = { path = "../syntax" }
+proptest.workspace = true
+
 [lints]
 workspace = true

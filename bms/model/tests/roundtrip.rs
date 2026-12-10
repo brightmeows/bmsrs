@@ -10,7 +10,7 @@ use bmsrs_bms_syntax::SourceFile;
 use bmsrs_bms_values::BmsMessage;
 use proptest::prelude::*;
 
-use bmsrs_bms_writer::Writer;
+use bmsrs_bms_model::writer::Writer;
 
 /// Parse BMS text into `Bms`, ignoring tokenizer warnings.
 fn parse(text: &str) -> Bms {

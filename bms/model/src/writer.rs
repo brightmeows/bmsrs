@@ -1,23 +1,24 @@
-//! Full-rewrite generator from the `Bms` model to BMS text.
+//! BMS text writer: full-rewrite generator from the
+//! [`Bms`] model.
 //!
-//! [`Writer`] regenerates BMS text from the structured [`Bms`] model. The
-//! output is **canonical**: headers are emitted grouped by domain, and channel
-//! lines are sorted and merged by (measure, channel); comments, original line
-//! formatting, and blank lines are not preserved. Keep the original source text
-//! when byte fidelity matters; this crate is the canonical rewrite after
-//! structural changes.
+//! [`Writer`] regenerates BMS text from the structured model. The output is
+//! **canonical**: headers are emitted grouped by domain, and channel lines
+//! are sorted and merged by (measure, channel); comments, original line
+//! formatting, and blank lines are not preserved. Keep the original source
+//! text when byte fidelity matters; this module is the canonical rewrite
+//! after structural changes.
 //!
 //! # Pipeline
 //!
 //! ```text
-//! bmsrs_bms_model::Bms -> Writer::write -> String (BMS text)
+//! Bms -> Writer::write -> String (BMS text)
 //! ```
 
 mod conditional;
 mod headers;
 mod messages;
 
-use bmsrs_bms_model::Bms;
+use crate::Bms;
 
 /// BMS text generator.
 ///
@@ -36,7 +37,7 @@ impl Writer {
     /// 3. Channel lines sorted ascending by (measure, channel); multiple lines
     ///    for the same (measure, channel) are merged into one line by position
     ///    (non-`00` overrides, `00` preserves the position), matching
-    ///    [`bmsrs_bms_model`]'s parse-time merge semantics
+    ///    this module's parse-time merge semantics
     /// 4. Terminated by a newline
     ///
     /// Output is Unicode text; character-encoding conversion (`Shift-JIS` and

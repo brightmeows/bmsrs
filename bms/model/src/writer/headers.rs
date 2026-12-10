@@ -1,12 +1,12 @@
 //! Header command serialization.
 //!
-//! Emits the stored header lists of [`Bms`](bmsrs_bms_model::Bms) through the
+//! Emits the stored header lists of [`Bms`](crate::Bms) through the
 //! derive-generated `format_header`, guaranteeing that the write path uses the
 //! same format templates as the parse path. Within each domain the commands
 //! are stably sorted by their formatted text, so the canonical form does not
 //! depend on the source line order; repeated commands all survive.
 
-use bmsrs_bms_model::Bms;
+use crate::Bms;
 
 /// Emit one header command line using the derive-generated format template.
 ///
@@ -64,7 +64,7 @@ pub fn write_headers(bms: &Bms) -> Vec<String> {
 }
 
 /// Serialize the `#STP` position-based stop events.
-fn stp(events: &[bmsrs_bms_model::StpEvent], out: &mut Vec<String>) {
+fn stp(events: &[crate::StpEvent], out: &mut Vec<String>) {
     for event in events {
         let measure = event.position.measure();
         let position = event.position.numer();

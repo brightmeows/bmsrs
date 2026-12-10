@@ -1,6 +1,6 @@
 //! `KaleidBeat` conditional-block serialization.
 
-use bmsrs_bms_model::ConditionalBlock;
+use crate::ConditionalBlock;
 
 /// Serialize every `#CONDITIONAL` block in source order.
 ///

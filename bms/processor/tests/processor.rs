@@ -1605,7 +1605,7 @@ fn ordinary_chart_has_no_kaleid_sidecar() {
 
 #[test]
 fn kaleid_declarations_and_objects_survive_writer_roundtrip() {
-    use bmsrs_bms_writer::Writer;
+    use bmsrs_bms_model::writer::Writer;
 
     let bms = parse_text("#WAV01 a.wav\n#LOADINGFILE load.png\n#001F1:0A\n#001ST:01\n");
     let written = Writer::write(&bms);
@@ -1639,7 +1639,7 @@ fn kaleid_option_words_alone_stay_out_of_the_kaleid_sidecar() {
 
 #[test]
 fn kaleid_conditional_branches_stay_out_of_the_chart() {
-    use bmsrs_bms_writer::Writer;
+    use bmsrs_bms_model::writer::Writer;
 
     let text = "#WAV01 a.wav\n#WAV02 b.wav\n#WAV03 c.wav\n#WAV04 d.wav\n#00111:01\n#CONDITIONAL 65.5\n#WHEN MISS>=100\n#00211:02\n#ELSEWHEN GAUGE<30\n#00311:03\n#DEFAULT\n#00411:04\n#ENDCONDITIONAL\n#00511:05\n";
     let bms = parse_text(text);
@@ -1719,6 +1719,6 @@ fn bmd_synth_uses_a_reserved_uri_and_reaches_the_sidecar() {
             .to_string_lossy(),
         "bmd:01"
     );
-    let written = bmsrs_bms_writer::Writer::write(&bms);
+    let written = bmsrs_bms_model::writer::Writer::write(&bms);
     assert!(written.contains("#WAV01 P0 N60 V100 G48"), "{written}");
 }

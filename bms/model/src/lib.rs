@@ -15,6 +15,7 @@ mod synth;
 mod timing;
 mod visual;
 mod warnings;
+pub mod writer;
 
 use std::num::NonZeroU32;
 
@@ -40,6 +41,7 @@ pub use synth::SynthParams;
 pub use timing::Timing;
 pub use visual::Visual;
 pub use warnings::ChannelValueWarning;
+pub use writer::Writer;
 
 /// Convert a value known to be non-zero into a [`NonZeroU32`].
 ///

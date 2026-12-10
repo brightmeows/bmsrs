@@ -1,6 +1,6 @@
 //! Channel line (message) serialization.
 
-use bmsrs_bms_model::Messages;
+use crate::Messages;
 use bmsrs_bms_values::BmsChannel;
 
 /// Serialize all channel lines.

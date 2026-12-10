@@ -8,7 +8,6 @@ members = [
     "bms/values-derive",
     "bms/parser",
     "bms/processor",
-    "bms/writer",
     "bmson/model",
     "bmson/processor",
     "common/chart",
@@ -48,7 +47,6 @@ bmson = ["dep:bmsrs-bmson-model", "dep:bmsrs-bmson-processor"]
 workspace = true
 
 [dependencies]
-bmsrs-bms-writer.workspace = true
 bmsrs-source.workspace = true
 bmsrs-bms-syntax.workspace = true
 bmsrs-bms-model.workspace = true
@@ -108,7 +106,6 @@ bmsrs-bms-values-derive = { version = "0.0.5", path = "bms/values-derive" }
 bmsrs-chart = { version = "0.0.5", path = "common/chart" }
 bmsrs-bmson-processor = { version = "0.0.5", path = "bmson/processor" }
 bmsrs-bms-processor = { version = "0.0.5", path = "bms/processor" }
-bmsrs-bms-writer = { version = "0.0.5", path = "bms/writer" }
 bmsrs-player = { version = "0.0.5", path = "common/player" }
 bmsrs-pipeline = { version = "0.0.5", path = "common/pipeline" }
 
