@@ -19,7 +19,8 @@ mod warnings;
 use std::num::NonZeroU32;
 
 use bmsrs_bms_values::{
-    BmsBase, BmsHeader, BmsHeaderConditional, BmsHeaderGameplay, BmsHeaderTiming, BmsToken,
+    BmsBase, BmsHeader, BmsHeaderConditional, BmsHeaderDisplay, BmsHeaderGameplay, BmsHeaderKaleid,
+    BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BmsToken,
 };
 use bmsrs_pipeline::SourceFormat;
 
@@ -55,29 +56,34 @@ pub(crate) const fn nonzero(value: u32) -> NonZeroU32 {
 
 /// Structured representation of a BMS file built from a flat token stream.
 ///
-/// Each sub-structure corresponds to exactly one tokenizer header group, so the
-/// `process_header` method can route directly to a submodule's `apply` method.
-/// The only exception is `#STP` (Timing to Messages), which crosses
-/// sub-structure boundaries because it uses the same position model as channel
-/// events.
+/// Header commands are stored as one list per tokenizer group, in source
+/// order, with index ids already normalized against the file's `#BASE`
+/// radix. The view accessors (`metadata()`, `gameplay()`, and so on)
+/// provide last-wins and per-id queries; the lists themselves stay faithful
+/// to the file, including repeated commands. The only routing exception is
+/// `#STP` (Timing to Messages), which crosses boundaries because it uses the
+/// same position model as channel events.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bms {
-    /// Song and chart identity metadata (from `BmsHeaderMetadata`).
-    pub metadata: metadata::Metadata,
-    /// Gameplay behavior settings (from `BmsHeaderGameplay`).
-    pub gameplay: gameplay::Gameplay,
-    /// `KaleidBeat` chart-local declarations (dialect extension).
-    pub kaleid: kaleid::Kaleid,
+    /// Song and chart identity metadata (`BmsHeaderMetadata`), source order.
+    pub metadata: Vec<BmsHeaderMetadata>,
+    /// Gameplay behavior settings (`BmsHeaderGameplay`), source order.
+    pub gameplay: Vec<BmsHeaderGameplay>,
+    /// `KaleidBeat` chart-local declarations (dialect extension), source
+    /// order.
+    pub kaleid: Vec<BmsHeaderKaleid>,
     /// Source format selected by the entry layer.
     pub format: SourceFormat,
-    /// Timing definitions (from `BmsHeaderTiming`).
-    pub timing: timing::Timing,
-    /// Display resources and difficulty markers (from `BmsHeaderDisplay`).
-    pub display: display::Display,
-    /// Audio resource definitions (from `BmsHeaderResDefAudio`).
-    pub audio: audio::Audio,
-    /// Visual and BGA resource definitions (from `BmsHeaderResDefVisual`).
-    pub visual: visual::Visual,
+    /// Timing definitions (`BmsHeaderTiming`), source order.
+    pub timing: Vec<BmsHeaderTiming>,
+    /// Display resources and difficulty markers (`BmsHeaderDisplay`), source
+    /// order.
+    pub display: Vec<BmsHeaderDisplay>,
+    /// Audio resource definitions (`BmsHeaderResDefAudio`), source order.
+    pub audio: Vec<BmsHeaderResDefAudio>,
+    /// Visual and BGA resource definitions (`BmsHeaderResDefVisual`), source
+    /// order.
+    pub visual: Vec<BmsHeaderResDefVisual>,
     /// Channel message data (raw data plus parsed events).
     pub messages: messages::Messages,
     /// `KaleidBeat` runtime conditional blocks (dialect extension).
@@ -99,6 +105,63 @@ fn flush_branch(
 }
 
 impl Bms {
+    /// Borrowed view over the stored metadata headers.
+    #[must_use]
+    pub fn metadata(&self) -> Metadata<'_> {
+        Metadata {
+            headers: &self.metadata,
+        }
+    }
+
+    /// Borrowed view over the stored gameplay headers.
+    #[must_use]
+    pub fn gameplay(&self) -> Gameplay<'_> {
+        Gameplay {
+            headers: &self.gameplay,
+        }
+    }
+
+    /// Borrowed view over the stored `KaleidBeat` declaration headers.
+    #[must_use]
+    pub fn kaleid(&self) -> Kaleid<'_> {
+        Kaleid {
+            headers: &self.kaleid,
+        }
+    }
+
+    /// Borrowed view over the stored timing headers.
+    #[must_use]
+    pub fn timing(&self) -> Timing<'_> {
+        Timing {
+            headers: &self.timing,
+        }
+    }
+
+    /// Borrowed view over the stored display headers.
+    #[must_use]
+    pub fn display(&self) -> Display<'_> {
+        Display {
+            headers: &self.display,
+        }
+    }
+
+    /// Borrowed view over the stored audio headers.
+    #[must_use]
+    pub fn audio(&self) -> Audio<'_> {
+        Audio {
+            headers: &self.audio,
+            format: self.format,
+        }
+    }
+
+    /// Borrowed view over the stored visual headers.
+    #[must_use]
+    pub fn visual(&self) -> Visual<'_> {
+        Visual {
+            headers: &self.visual,
+        }
+    }
+
     /// Build `Bms` from a flat token stream (without control-flow commands).
     ///
     /// Two-phase processing:
@@ -179,7 +242,7 @@ impl Bms {
                         }
                         continue;
                     }
-                    bms.process_header(header, bms_base, &mut messages);
+                    bms.process_header(header.clone(), bms_base, &mut messages);
                 }
                 BmsToken::Message(msg) => {
                     if let Some(branch) = current_branch.as_mut() {
@@ -201,26 +264,29 @@ impl Bms {
         bms
     }
 
-    // Header dispatch: pure routing to the submodule apply() methods
+    // Header dispatch: normalize ids against the file's base, then store.
 
-    /// Route a header command to the corresponding submodule's `apply` method.
+    /// Store one header command in its domain list.
     ///
-    /// `base` is the radix base determined by `#BASE` (defaults to
-    /// [`BmsBase::Base36`]).
+    /// Index ids are normalized against `base`, the radix determined by
+    /// `#BASE` (defaults to [`BmsBase::Base36`]), so lookups hit directly.
     fn process_header(
         &mut self,
-        header: &BmsHeader,
+        header: BmsHeader,
         base: BmsBase,
         messages: &mut messages::MessagesBuilder,
     ) {
         match header {
-            BmsHeader::Metadata(m) => self.metadata.apply(m),
-            BmsHeader::Gameplay(g) => self.gameplay.apply(g, base),
-            BmsHeader::Kaleid(k) => self.kaleid.apply(k),
-            BmsHeader::Timing(t) => {
-                self.timing.apply(t, base);
+            BmsHeader::Metadata(m) => self.metadata.push(m),
+            BmsHeader::Gameplay(mut g) => {
+                gameplay::normalize(&mut g, base);
+                self.gameplay.push(g);
+            }
+            BmsHeader::Kaleid(k) => self.kaleid.push(k),
+            BmsHeader::Timing(mut t) => {
+                timing::normalize(&mut t, base);
                 // #STP crosses sub-structure boundaries.
-                if let BmsHeaderTiming::Stp { params } = t {
+                if let BmsHeaderTiming::Stp { params } = &t {
                     messages.push_stp(messages::StpEvent {
                         position: messages::Position::new(
                             params.measure,
@@ -230,13 +296,22 @@ impl Bms {
                         duration_ms: params.duration_ms,
                     });
                 }
+                self.timing.push(t);
             }
-            BmsHeader::ResDefAudio(a) => self.audio.apply(a, base, self.format),
-            BmsHeader::ResDefVisual(v) => self.visual.apply(v, base),
-            BmsHeader::Display(d) => self.display.apply(d),
+            BmsHeader::ResDefAudio(mut a) => {
+                audio::normalize(&mut a, base);
+                self.audio.push(a);
+            }
+            BmsHeader::ResDefVisual(mut v) => {
+                visual::normalize(&mut v, base);
+                self.visual.push(v);
+            }
+            BmsHeader::Display(d) => self.display.push(d),
             BmsHeader::ControlFlow(_) | BmsHeader::Conditional(_) => { /* structural, handled elsewhere */
             }
-            BmsHeader::Fallback(f) => self.fallback_headers.push(f.format_header()),
+            BmsHeader::Fallback(f) => {
+                self.fallback_headers.push(f.format_header());
+            }
         }
     }
 }

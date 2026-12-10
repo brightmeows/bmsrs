@@ -48,7 +48,7 @@ fn main() {
             "value {value}: {} selected lines, {} decisions, title {:?}",
             lines.len(),
             selection.decisions().len(),
-            parsed.bms.metadata.title
+            parsed.bms.metadata().title()
         );
         for line in &lines {
             if let Some(command) = line.command_name() {

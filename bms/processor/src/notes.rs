@@ -33,7 +33,7 @@ impl BmsConverter<'_> {
                 consumed,
             );
         }
-        if self.bms.gameplay.ln_type == Some(bmsrs_bms_values::LnNotation::Mgq) {
+        if self.bms.gameplay().ln_type() == Some(bmsrs_bms_values::LnNotation::Mgq) {
             return (
                 pair_lntype2(&self.bms.messages.long_note_events, self.table),
                 HashSet::new(),
@@ -58,18 +58,18 @@ impl BmsConverter<'_> {
         };
         let mut markers: Vec<(LnObjIndex, Option<LnTypeHint>)> = Vec::new();
         for (wav, hint) in [
-            self.bms.gameplay.ln_obj.map(|wav| (wav, None)),
+            self.bms.gameplay().ln_obj().map(|wav| (wav, None)),
             self.bms
-                .gameplay
-                .cn_obj
+                .gameplay()
+                .cn_obj()
                 .map(|wav| (wav, Some(LnTypeHint::Cn))),
             self.bms
-                .gameplay
-                .hcn_obj
+                .gameplay()
+                .hcn_obj()
                 .map(|wav| (wav, Some(LnTypeHint::Hcn))),
             self.bms
-                .gameplay
-                .hln_obj
+                .gameplay()
+                .hln_obj()
                 .map(|wav| (wav, Some(LnTypeHint::Hln))),
         ]
         .into_iter()
@@ -90,11 +90,11 @@ impl BmsConverter<'_> {
     }
 
     /// Whether any `#LNOBJ`-family terminator marker is active.
-    pub const fn has_long_markers(&self) -> bool {
-        self.bms.gameplay.ln_obj.is_some()
-            || self.bms.gameplay.cn_obj.is_some()
-            || self.bms.gameplay.hcn_obj.is_some()
-            || self.bms.gameplay.hln_obj.is_some()
+    pub fn has_long_markers(&self) -> bool {
+        self.bms.gameplay().ln_obj().is_some()
+            || self.bms.gameplay().cn_obj().is_some()
+            || self.bms.gameplay().hcn_obj().is_some()
+            || self.bms.gameplay().hln_obj().is_some()
     }
 
     /// Derive the chart-level long-note type hint from the `#LNMODE` header.
@@ -102,8 +102,8 @@ impl BmsConverter<'_> {
     /// `LnMode{Ln,Cn,Hcn}` and `LnTypeHint{Ln,Cn,Hcn}` are 1:1 isomorphic enums.
     /// No `#LNMODE` maps to `None`: the unspecified state travels to the
     /// caller, matching beatoraja keeping the LN mode undefined.
-    pub const fn ln_type_hint(&self) -> Option<LnTypeHint> {
-        match self.bms.gameplay.ln_mode {
+    pub fn ln_type_hint(&self) -> Option<LnTypeHint> {
+        match self.bms.gameplay().ln_mode() {
             Some(LnMode::Ln) => Some(LnTypeHint::Ln),
             Some(LnMode::Cn) => Some(LnTypeHint::Cn),
             Some(LnMode::Hcn) => Some(LnTypeHint::Hcn),

@@ -16,7 +16,7 @@ fn parse_with_collect_all_keeps_tokens_after_error() {
         &mut |_| 1,
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    assert_eq!(outcome.value.metadata.artist.as_deref(), Some("B"));
+    assert_eq!(outcome.value.metadata().artist(), Some("B"));
 }
 
 #[test]
@@ -47,11 +47,15 @@ fn colon_separated_definitions_flow_through_pipeline() {
         parsed.diagnostics
     );
     assert_eq!(
-        parsed.value.timing.stop_defs.get(&"01".parse().unwrap()),
+        parsed
+            .value
+            .timing()
+            .stop_defs()
+            .get(&"01".parse().unwrap()),
         Some(&48.0)
     );
     assert_eq!(
-        parsed.value.timing.bpm_defs.get(&"0A".parse().unwrap()),
+        parsed.value.timing().bpm_defs().get(&"0A".parse().unwrap()),
         Some(&240.0)
     );
 
@@ -140,7 +144,7 @@ fn parse_with_accepts_custom_header_prefix() {
         &mut |_| 1,
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    assert_eq!(outcome.value.metadata.title.as_deref(), Some("A"));
+    assert_eq!(outcome.value.metadata().title(), Some("A"));
 }
 
 #[test]
@@ -152,5 +156,5 @@ fn bytes_input_detects_shift_jis() {
         .unwrap()
         .value;
 
-    assert_eq!(bms.metadata.title.as_deref(), Some("テスト"));
+    assert_eq!(bms.metadata().title(), Some("テスト"));
 }

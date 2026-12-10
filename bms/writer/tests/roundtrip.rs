@@ -19,7 +19,7 @@ fn parse(text: &str) -> Bms {
 }
 
 #[test]
-fn written_text_reparses_to_equal_model() {
+fn written_text_reparses_to_semantically_equal_model() {
     let text = concat!(
         "#TITLE 往生\n",
         "#ARTIST 白喵斯\n",
@@ -37,7 +37,31 @@ fn written_text_reparses_to_equal_model() {
     let bms = parse(text);
     let written = Writer::write(&bms);
     let reparsed = parse(&written);
-    assert_eq!(bms, reparsed);
+
+    // The canonical rewrite sorts each header domain by formatted command,
+    // so the models are equal up to within-domain order. Messages compare
+    // through the raw store, which is keyed by (measure, channel) and
+    // therefore order-free; per-line byte spans may shift.
+    assert_eq!(bms.messages.raw(), reparsed.messages.raw());
+    assert_eq!(
+        bms.metadata().title(),
+        reparsed.metadata().title(),
+        "title survives the rewrite"
+    );
+    assert_eq!(
+        bms.metadata().artist(),
+        reparsed.metadata().artist(),
+        "artist survives the rewrite"
+    );
+    assert_eq!(bms.timing().bpm(), reparsed.timing().bpm());
+    assert_eq!(bms.timing().stop_defs(), reparsed.timing().stop_defs());
+    assert_eq!(bms.audio().wav_sources(), reparsed.audio().wav_sources());
+    assert_eq!(bms.display().play_level(), reparsed.display().play_level());
+    assert_eq!(bms.gameplay().player(), reparsed.gameplay().player());
+
+    // The canonical form is a fixed point: rewriting the reparsed model
+    // reproduces the same text.
+    assert_eq!(Writer::write(&reparsed), written);
 }
 
 #[test]

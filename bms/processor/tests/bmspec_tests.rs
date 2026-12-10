@@ -762,29 +762,29 @@ fn bmspec_1_08_wav_references() {
     let wav02: bmsrs_bms_values::WavIndex = "02".parse().unwrap();
 
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav01)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("index.mp3")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav_zz)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("wow.mp3")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav_aa)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("zz.ogg")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav02)
             .and_then(bmsrs_bms_model::WavSource::file),
         None

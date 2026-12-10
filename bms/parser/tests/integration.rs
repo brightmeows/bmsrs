@@ -97,13 +97,16 @@ fn event_types_accessible() {
 /// Sub-structure types are accessible.
 #[test]
 fn sub_struct_types_accessible() {
-    let _meta = Metadata::default();
-    let _gameplay = Gameplay::default();
-    let _display = Display::default();
-    let _timing = Timing::default();
-    let _audio = Audio::default();
-    let _visual = Visual::default();
+    fn view_types(bms: &Bms) {
+        let _meta: Metadata<'_> = bms.metadata();
+        let _gameplay: Gameplay<'_> = bms.gameplay();
+        let _display: Display<'_> = bms.display();
+        let _timing: Timing<'_> = bms.timing();
+        let _audio: Audio<'_> = bms.audio();
+        let _visual: Visual<'_> = bms.visual();
+    }
     let _msgs = Messages::default();
+    let _ = view_types;
 }
 
 /// Composite parameter types are stored as the tokenizer's own types.
@@ -168,40 +171,40 @@ fn full_header_parse() {
     );
 
     // Metadata
-    assert_eq!(bms.metadata.title.as_deref(), Some("My Song"));
-    assert_eq!(bms.metadata.subtitle.as_deref(), Some("(short ver.)"));
-    assert_eq!(bms.metadata.artist.as_deref(), Some("composer"));
-    assert_eq!(bms.metadata.sub_artist.as_deref(), Some("co-writer"));
-    assert_eq!(bms.metadata.genre.as_deref(), Some("Piano"));
-    assert_eq!(bms.metadata.maker.as_deref(), Some("creator"));
-    assert_eq!(bms.metadata.comment.as_deref(), Some("hello"));
-    assert_eq!(bms.metadata.charset.as_deref(), Some("UTF-8"));
-    assert_eq!(bms.metadata.url.as_deref(), Some("https://example.com"));
-    assert_eq!(bms.metadata.email.as_deref(), Some("user@example.com"));
+    assert_eq!(bms.metadata().title(), Some("My Song"));
+    assert_eq!(bms.metadata().subtitle(), Some("(short ver.)"));
+    assert_eq!(bms.metadata().artist(), Some("composer"));
+    assert_eq!(bms.metadata().sub_artist(), Some("co-writer"));
+    assert_eq!(bms.metadata().genre(), Some("Piano"));
+    assert_eq!(bms.metadata().maker(), Some("creator"));
+    assert_eq!(bms.metadata().comment(), Some("hello"));
+    assert_eq!(bms.metadata().charset(), Some("UTF-8"));
+    assert_eq!(bms.metadata().url(), Some("https://example.com"));
+    assert_eq!(bms.metadata().email(), Some("user@example.com"));
 
     // Gameplay
-    assert_eq!(bms.gameplay.player, Some(PlayerMode::Single));
-    assert_eq!(bms.gameplay.rank, Some(Rank::Normal));
-    assert_eq!(bms.gameplay.def_ex_rank, Some(3.0));
-    assert_eq!(bms.gameplay.total, Some(300.0));
-    assert_eq!(bms.gameplay.vol_wav, Some(100.0));
-    assert_eq!(bms.gameplay.ln_type, Some(LnNotation::Rdm));
-    assert!(bms.gameplay.ln_obj.is_some());
-    assert_eq!(bms.gameplay.ln_mode, Some(LnMode::Ln));
-    assert_eq!(bms.gameplay.base, Some(BmsBase::Base36));
+    assert_eq!(bms.gameplay().player(), Some(PlayerMode::Single));
+    assert_eq!(bms.gameplay().rank(), Some(Rank::Normal));
+    assert_eq!(bms.gameplay().def_ex_rank(), Some(3.0));
+    assert_eq!(bms.gameplay().total(), Some(300.0));
+    assert_eq!(bms.gameplay().vol_wav(), Some(100.0));
+    assert_eq!(bms.gameplay().ln_type(), Some(LnNotation::Rdm));
+    assert!(bms.gameplay().ln_obj().is_some());
+    assert_eq!(bms.gameplay().ln_mode(), Some(LnMode::Ln));
+    assert_eq!(bms.gameplay().base(), Some(BmsBase::Base36));
 
     // Timing
-    assert_eq!(bms.timing.bpm, Some(180.0));
-    assert_eq!(bms.timing.base_bpm, Some(180.0));
+    assert_eq!(bms.timing().bpm(), Some(180.0));
+    assert_eq!(bms.timing().base_bpm(), Some(180.0));
 
     // Display
-    assert_eq!(bms.display.stage_file.as_deref(), Some("stage.png"));
-    assert_eq!(bms.display.banner.as_deref(), Some("banner.bmp"));
-    assert_eq!(bms.display.back_bmp.as_deref(), Some("bg.png"));
-    assert_eq!(bms.display.char_file.as_deref(), Some("char.bmp"));
-    assert_eq!(bms.display.play_level, Some(12.0));
-    assert_eq!(bms.display.difficulty, Some("3".parse().unwrap()));
-    assert_eq!(bms.display.preview.as_deref(), Some("preview.ogg"));
+    assert_eq!(bms.display().stage_file(), Some("stage.png"));
+    assert_eq!(bms.display().banner(), Some("banner.bmp"));
+    assert_eq!(bms.display().back_bmp(), Some("bg.png"));
+    assert_eq!(bms.display().char_file(), Some("char.bmp"));
+    assert_eq!(bms.display().play_level(), Some(12.0));
+    assert_eq!(bms.display().difficulty(), Some("3".parse().unwrap()));
+    assert_eq!(bms.display().preview(), Some("preview.ogg"));
 
     // No messages, no fallback
     assert!(bms.messages.raw().is_empty());
@@ -217,24 +220,24 @@ fn full_header_parse() {
 fn dropped_audio_headers_stored() {
     let bms = parse("#WAVCMD 01 05 100\n#CDDA track.bin\n#MIDIFILE song.mid\n#PATH_WAV ./sounds/");
     assert_eq!(
-        bms.audio.wav_cmd,
+        bms.audio().wav_cmd(),
         Some(WavCmdParams {
             command: WavCmdKind::Volume,
             wav_index: "05".parse().unwrap(),
             value: 100,
         })
     );
-    assert_eq!(bms.audio.cdda.as_deref(), Some("track.bin"));
-    assert_eq!(bms.audio.midifile.as_deref(), Some("song.mid"));
-    assert_eq!(bms.audio.path_wav.as_deref(), Some("./sounds/"));
+    assert_eq!(bms.audio().cdda(), Some("track.bin"));
+    assert_eq!(bms.audio().midifile(), Some("song.mid"));
+    assert_eq!(bms.audio().path_wav(), Some("./sounds/"));
 }
 
 #[test]
 fn dropped_gameplay_headers_stored() {
     let bms = parse("#OCT 1\n#OPTION -R\n");
-    assert_eq!(bms.gameplay.oct_fp, Some(true));
-    assert_eq!(bms.gameplay.option.len(), 1);
-    assert_eq!(bms.gameplay.option[0].raw(), "-R");
+    assert!(bms.gameplay().oct_fp());
+    assert_eq!(bms.gameplay().option().len(), 1);
+    assert_eq!(bms.gameplay().option()[0].raw(), "-R");
 }
 
 #[test]
@@ -258,28 +261,28 @@ fn dropped_visual_headers_stored() {
 
     // BMP is stored
     assert_eq!(
-        bms.visual.bmp_files.get(&id01).map(String::as_str),
+        bms.visual().bmp_files().get(&id01).map(String::as_str),
         Some("bg.bmp")
     );
 
     // EXBMP: owned parameters
-    let ex = bms.visual.ex_bmp_defs.get(&id01);
+    let ex = bms.visual().ex_bmp_defs().get(&id01).cloned();
     assert!(ex.is_some());
     assert_eq!(ex.unwrap().filename, "overlay.png");
 
     // BGA / @BGA / SWBGA / ARGB
-    assert!(bms.visual.crop_defs.contains_key(&id01));
-    assert!(bms.visual.alt_crop_defs.contains_key(&id01));
-    assert!(bms.visual.sw_bga_defs.contains_key(&id01));
-    assert!(bms.visual.argb_defs.contains_key(&id01));
+    assert!(bms.visual().crop_defs().contains_key(&id01));
+    assert!(bms.visual().alt_crop_defs().contains_key(&id01));
+    assert!(bms.visual().sw_bga_defs().contains_key(&id01));
+    assert!(bms.visual().argb_defs().contains_key(&id01));
 
     // ExtChr
-    assert_eq!(bms.visual.ext_chr.as_deref(), Some("extra"));
+    assert_eq!(bms.visual().ext_chr(), Some("extra"));
 
     // Video
-    assert_eq!(bms.visual.video_fps, Some(30.0));
-    assert_eq!(bms.visual.video_colors, Some(16.0));
-    assert_eq!(bms.visual.video_dly, Some(1.5));
+    assert_eq!(bms.visual().video_fps(), Some(30.0));
+    assert_eq!(bms.visual().video_colors(), Some(16.0));
+    assert_eq!(bms.visual().video_dly(), Some(1.5));
 }
 
 #[test]
@@ -523,12 +526,12 @@ fn note_channel_merge_different_division() {
 fn empty_input() {
     let bms = parse("");
     // All defaults: no panic.
-    assert!(bms.metadata.title.is_none());
-    assert!(bms.gameplay.player.is_none());
-    assert!(bms.timing.bpm.is_none());
-    assert!(bms.display.stage_file.is_none());
-    assert!(bms.audio.wav_sources.is_empty());
-    assert!(bms.visual.bmp_files.is_empty());
+    assert!(bms.metadata().title().is_none());
+    assert!(bms.gameplay().player().is_none());
+    assert!(bms.timing().bpm().is_none());
+    assert!(bms.display().stage_file().is_none());
+    assert!(bms.audio().wav_sources().is_empty());
+    assert!(bms.visual().bmp_files().is_empty());
     assert!(bms.messages.raw().is_empty());
     assert_eq!(
         bms.fallback_headers,
@@ -582,8 +585,8 @@ fn empty_message_values() {
 fn headers_without_values() {
     // A header command without a value must not cause an error.
     let bms = parse("#TITLE\n#ARTIST\n");
-    assert_eq!(bms.metadata.title.as_deref(), Some(""));
-    assert_eq!(bms.metadata.artist.as_deref(), Some(""));
+    assert_eq!(bms.metadata().title(), Some(""));
+    assert_eq!(bms.metadata().artist(), Some(""));
 }
 
 // Interleaved header commands and messages
@@ -602,10 +605,10 @@ fn mixed_headers_and_messages() {
 ",
     );
 
-    assert_eq!(bms.metadata.title.as_deref(), Some("My Song"));
-    assert_eq!(bms.timing.bpm, Some(180.0));
-    assert_eq!(bms.audio.wav_sources.len(), 2);
-    assert_eq!(bms.gameplay.player, Some(PlayerMode::Couple));
+    assert_eq!(bms.metadata().title(), Some("My Song"));
+    assert_eq!(bms.timing().bpm(), Some(180.0));
+    assert_eq!(bms.audio().wav_sources().len(), 2);
+    assert_eq!(bms.gameplay().player(), Some(PlayerMode::Couple));
     assert_eq!(bms.messages.note_events.len(), 6); // 4 from ch11 plus 2 from ch21.
 }
 
@@ -621,22 +624,22 @@ fn wav_and_bpm_defs() {
     let stp1: StopIndex = "01".parse().unwrap();
 
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav1)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("a.wav")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav2)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("b.wav")
     );
-    assert_eq!(bms.timing.bpm_defs.get(&bpm1), Some(&180.0));
-    assert_eq!(bms.timing.bpm_defs.get(&bpm2), Some(&200.0));
-    assert_eq!(bms.timing.stop_defs.get(&stp1), Some(&192.0));
+    assert_eq!(bms.timing().bpm_defs().get(&bpm1), Some(&180.0));
+    assert_eq!(bms.timing().bpm_defs().get(&bpm2), Some(&200.0));
+    assert_eq!(bms.timing().stop_defs().get(&stp1), Some(&192.0));
 }
 
 // Bms defaults
@@ -644,8 +647,8 @@ fn wav_and_bpm_defs() {
 #[test]
 fn default_bms_is_empty() {
     let bms = Bms::default();
-    assert!(bms.metadata.title.is_none());
-    assert!(bms.audio.wav_sources.is_empty());
+    assert!(bms.metadata().title().is_none());
+    assert!(bms.audio().wav_sources().is_empty());
     assert!(bms.messages.raw().is_empty());
     assert_eq!(
         bms.fallback_headers,
@@ -771,12 +774,12 @@ fn parse_with_string_container() {
 #MYEXT abc123
 ",
     );
-    assert_eq!(bms.metadata.title.as_deref(), Some("My Song"));
-    assert_eq!(bms.metadata.artist.as_deref(), Some("composer"));
+    assert_eq!(bms.metadata().title(), Some("My Song"));
+    assert_eq!(bms.metadata().artist(), Some("composer"));
     let wav_id: WavIndex = "01".try_into().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav_id)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("kick.wav")
@@ -790,27 +793,27 @@ fn base62_wav_indices_case_sensitive() {
     // In Base62 mode, WAVAA and WAVaa are distinct indices.
     let bms = parse("#BASE 62\n#WAVAA kick.wav\n#WAVaa snare.wav\n#WAVaA hat.wav\n");
     // All three should be stored separately.
-    assert_eq!(bms.audio.wav_sources.len(), 3);
+    assert_eq!(bms.audio().wav_sources().len(), 3);
     let aa: WavIndex = "AA".parse().unwrap();
     let a_lower: WavIndex = "aa".parse().unwrap();
     let a_cap_lower: WavIndex = "aA".parse().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&aa)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("kick.wav")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&a_lower)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("snare.wav")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&a_cap_lower)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("hat.wav")
@@ -825,7 +828,7 @@ fn base62_keeps_non_listed_definition_families_base36() {
     let bms = parse("#BASE 62\n#ARGBaa 0,0,0,0\n#001A1:AA\n");
     let key: BmpIndex = "AA".parse().unwrap();
     assert!(
-        bms.visual.argb_defs.contains_key(&key),
+        bms.visual().argb_defs().contains_key(&key),
         "#ARGBxx is not a Base62 family; aa normalizes to AA"
     );
     assert_eq!(bms.messages.non_event_data.len(), 1);
@@ -843,18 +846,18 @@ fn base62_bmp_indices_case_sensitive() {
     // #BMPxx IS one of the seven Base62 families: lowercase indices are
     // preserved as distinct keys.
     let bms = parse("#BASE 62\n#BMPaa a.png\n#BMPAA b.png\n");
-    assert_eq!(bms.visual.bmp_files.len(), 2);
+    assert_eq!(bms.visual().bmp_files().len(), 2);
 }
 
 #[test]
 fn base36_wav_indices_case_insensitive() {
     // Standard mode (no #BASE 62): AA and aa map to the same index (last wins).
     let bms = parse("#WAVAA kick.wav\n#WAVaa snare.wav\n");
-    assert_eq!(bms.audio.wav_sources.len(), 1);
+    assert_eq!(bms.audio().wav_sources().len(), 1);
     let idx: WavIndex = "AA".parse().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&idx)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("snare.wav")
@@ -866,12 +869,12 @@ fn base16_wav_indices_are_case_insensitive_and_resolve() {
     // Legacy hexadecimal charts use the same two-character index shape. The
     // compatibility declaration selects Base16 normalization and decoding.
     let bms = parse("#BASE 16\n#WAV0F kick.wav\n#WAV0f snare.wav\n#00111:0F\n");
-    assert_eq!(bms.gameplay.base, Some(BmsBase::Base16));
-    assert_eq!(bms.audio.wav_sources.len(), 1);
+    assert_eq!(bms.gameplay().base(), Some(BmsBase::Base16));
+    assert_eq!(bms.audio().wav_sources().len(), 1);
     let idx: WavIndex = "0F".parse().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&idx)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("snare.wav")
@@ -885,7 +888,7 @@ fn bmspec_bpm_basic() {
     // Equivalent to bmspec-1-05-BPM: #BPM 60, #00003:0078, object at 3s.
     // Parser layer: verify the BPM change is parsed correctly.
     let bms = parse("#BPM 60\n#00003:0078");
-    assert_eq!(bms.timing.bpm, Some(60.0));
+    assert_eq!(bms.timing().bpm(), Some(60.0));
     assert_eq!(bms.messages.bpm_changes.len(), 1);
     match bms.messages.bpm_changes[0].value {
         bmsrs_bms_model::BpmValue::Absolute(v) => assert!((v - 120.0).abs() < f64::EPSILON),
@@ -898,9 +901,9 @@ fn bmspec_bpm_extended() {
     // Equivalent to bmspec-1-05: #BPM 60, #BPM01 120, #00008:0001, object at 3s.
     // Verify the BPM definition and channel reference.
     let bms = parse("#BPM 60\n#BPM01 120\n#00008:0001");
-    assert_eq!(bms.timing.bpm, Some(60.0));
+    assert_eq!(bms.timing().bpm(), Some(60.0));
     let bpm1: BpmIndex = "01".parse().unwrap();
-    assert_eq!(bms.timing.bpm_defs.get(&bpm1), Some(&120.0));
+    assert_eq!(bms.timing().bpm_defs().get(&bpm1), Some(&120.0));
     // #00008:0001 produces 1 event: "00" is a rest (skipped), and "01" is a
     // reference to BPM01=120.
     assert_eq!(bms.messages.bpm_changes.len(), 1);
@@ -912,7 +915,7 @@ fn bmspec_stop_basic() {
     // event.
     let bms = parse("#BPM 60\n#STOP11 96\n#00111:01000200\n#00109:00110000");
     let stop1: StopIndex = "11".parse().unwrap();
-    assert_eq!(bms.timing.stop_defs.get(&stop1), Some(&96.0));
+    assert_eq!(bms.timing().stop_defs().get(&stop1), Some(&96.0));
 }
 
 #[test]
@@ -920,7 +923,9 @@ fn bmspec_scroll_basic() {
     // Equivalent to bmspec-3: #SCROLL02 0.5, #001SC:02 gives scroll speed 0.5.
     let bms = parse("#SCROLL02 0.5\n#001SC:02");
     let idx: ScrollIndex = "02".parse().unwrap();
-    assert!((bms.timing.scroll_defs.get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON);
+    assert!(
+        (bms.timing().scroll_defs().get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON
+    );
     assert_eq!(bms.messages.scroll_events.len(), 1);
 }
 
@@ -929,7 +934,9 @@ fn bmspec_speed_without_channel() {
     // Equivalent to bmspec-6: #SPEED01 0.5 but no #001SP gives no speed event.
     let bms = parse("#SPEED01 0.5\n");
     let idx: SpeedIndex = "01".parse().unwrap();
-    assert!((bms.timing.speed_defs.get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON);
+    assert!(
+        (bms.timing().speed_defs().get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON
+    );
     assert_eq!(
         bms.messages.speed_events,
         [] as [bmsrs_bms_model::SpeedEvent; 0]
@@ -943,7 +950,9 @@ fn bmspec_speed_with_channel() {
     let bms = parse("#SPEED01 0.5\n#001SP:0001");
     assert_eq!(bms.messages.speed_events.len(), 1);
     let idx: SpeedIndex = "01".parse().unwrap();
-    assert!((bms.timing.speed_defs.get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON);
+    assert!(
+        (bms.timing().speed_defs().get(&idx).copied().unwrap_or(0.0) - 0.5).abs() < f64::EPSILON
+    );
 }
 
 #[test]
@@ -965,7 +974,7 @@ fn bmspec_timesig_positioning() {
 #[test]
 fn header_override_last_wins() {
     let bms = parse("#TITLE First\n#TITLE Second");
-    assert_eq!(bms.metadata.title.as_deref(), Some("Second"));
+    assert_eq!(bms.metadata().title(), Some("Second"));
 }
 
 #[test]
@@ -974,15 +983,15 @@ fn wav_definitions_stored() {
     let id1: WavIndex = "01".try_into().unwrap();
     let id2: WavIndex = "02".try_into().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&id1)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("a.wav")
     );
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&id2)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("b.wav")
@@ -1029,13 +1038,13 @@ fn fallback_headers_stored() {
 #[test]
 fn lib_mixed_headers_and_messages() {
     let bms = parse("#TITLE My Song\n#ARTIST composer\n#BPM 180\n#WAV01 kick.wav\n#00111:11223344");
-    assert_eq!(bms.metadata.title.as_deref(), Some("My Song"));
-    assert_eq!(bms.metadata.artist.as_deref(), Some("composer"));
-    assert_eq!(bms.timing.bpm, Some(180.0));
+    assert_eq!(bms.metadata().title(), Some("My Song"));
+    assert_eq!(bms.metadata().artist(), Some("composer"));
+    assert_eq!(bms.timing().bpm(), Some(180.0));
     let wav_id: WavIndex = "01".try_into().unwrap();
     assert_eq!(
-        bms.audio
-            .wav_sources
+        bms.audio()
+            .wav_sources()
             .get(&wav_id)
             .and_then(bmsrs_bms_model::WavSource::file),
         Some("kick.wav")
@@ -1054,20 +1063,20 @@ fn lib_mixed_headers_and_messages() {
 #[test]
 fn bpm_and_bpm_def_separate_fields() {
     let bms = parse("#BPM 120\n#BPM01 180.0\n#EXBPM02 200.0");
-    assert_eq!(bms.timing.bpm, Some(120.0));
+    assert_eq!(bms.timing().bpm(), Some(120.0));
     let id1: BpmIndex = "01".try_into().unwrap();
     let id2: BpmIndex = "02".try_into().unwrap();
-    assert_eq!(bms.timing.bpm_defs.get(&id1), Some(&180.0));
-    assert_eq!(bms.timing.bpm_defs.get(&id2), Some(&200.0));
+    assert_eq!(bms.timing().bpm_defs().get(&id1), Some(&180.0));
+    assert_eq!(bms.timing().bpm_defs().get(&id2), Some(&200.0));
 }
 
 #[test]
 fn default_is_all_none_empty() {
     let bms = Bms::default();
-    assert!(bms.metadata.title.is_none());
-    assert!(bms.metadata.artist.is_none());
-    assert!(bms.timing.bpm.is_none());
-    assert!(bms.audio.wav_sources.is_empty());
+    assert!(bms.metadata().title().is_none());
+    assert!(bms.metadata().artist().is_none());
+    assert!(bms.timing().bpm().is_none());
+    assert!(bms.audio().wav_sources().is_empty());
     assert!(bms.messages.raw().is_empty());
     assert_eq!(
         bms.fallback_headers,
@@ -1078,21 +1087,21 @@ fn default_is_all_none_empty() {
 #[test]
 fn oct_fp_stored() {
     let bms = parse("#OCT 1");
-    assert_eq!(bms.gameplay.oct_fp, Some(true));
+    assert!(bms.gameplay().oct_fp());
 }
 
 #[test]
 fn option_stored() {
     let bms = parse("#OPTION -R");
-    assert_eq!(bms.gameplay.option.len(), 1);
-    assert_eq!(bms.gameplay.option[0].raw(), "-R");
+    assert_eq!(bms.gameplay().option().len(), 1);
+    assert_eq!(bms.gameplay().option()[0].raw(), "-R");
 }
 
 #[test]
 fn wavcmd_stored() {
     let bms = parse("#WAVCMD 01 05 100");
     assert_eq!(
-        bms.audio.wav_cmd,
+        bms.audio().wav_cmd(),
         Some(WavCmdParams {
             command: WavCmdKind::Volume,
             wav_index: "05".parse().unwrap(),
@@ -1104,7 +1113,7 @@ fn wavcmd_stored() {
 #[test]
 fn wavcmd_invalid_format_fallback() {
     let bms = parse("#WAVCMD some-command");
-    assert!(bms.audio.wav_cmd.is_none());
+    assert!(bms.audio().wav_cmd().is_none());
     assert_ne!(
         bms.fallback_headers,
         [] as [(std::string::String, std::string::String); 0]
@@ -1114,32 +1123,32 @@ fn wavcmd_invalid_format_fallback() {
 #[test]
 fn cdda_stored() {
     let bms = parse("#CDDA track01.bin");
-    assert_eq!(bms.audio.cdda.as_deref(), Some("track01.bin"));
+    assert_eq!(bms.audio().cdda(), Some("track01.bin"));
 }
 
 #[test]
 fn midifile_stored() {
     let bms = parse("#MIDIFILE song.mid");
-    assert_eq!(bms.audio.midifile.as_deref(), Some("song.mid"));
+    assert_eq!(bms.audio().midifile(), Some("song.mid"));
 }
 
 #[test]
 fn ext_chr_stored() {
     let bms = parse("#ExtChr extra");
-    assert_eq!(bms.visual.ext_chr.as_deref(), Some("extra"));
+    assert_eq!(bms.visual().ext_chr(), Some("extra"));
 }
 
 #[test]
 fn poor_bga_stored() {
     let bms = parse("#POORBGA 0");
-    assert_eq!(bms.visual.poor_bga_mode, Some(PoorBgaMode::Default));
+    assert_eq!(bms.visual().poor_bga_mode(), Some(PoorBgaMode::Default));
 }
 
 #[test]
 fn ex_bmp_stored() {
     let bms = parse("#EXBMP01 255,0,128,64 overlay.png");
     let id: BmpIndex = "01".try_into().unwrap();
-    let entry = bms.visual.ex_bmp_defs.get(&id);
+    let entry = bms.visual().ex_bmp_defs().get(&id).cloned();
     assert!(entry.is_some());
     let params = entry.unwrap();
     assert_eq!(params.a, 255);
@@ -1151,28 +1160,28 @@ fn ex_bmp_stored() {
 fn bga_def_stored() {
     let bms = parse("#BGA01 02 0 0 100 100 10 20");
     let id: BmpIndex = "01".try_into().unwrap();
-    assert!(bms.visual.crop_defs.contains_key(&id));
+    assert!(bms.visual().crop_defs().contains_key(&id));
 }
 
 #[test]
 fn at_bga_stored() {
     let bms = parse("#@BGA01 03 5 10 200 150 0 0");
     let id: BmpIndex = "01".try_into().unwrap();
-    assert!(bms.visual.alt_crop_defs.contains_key(&id));
+    assert!(bms.visual().alt_crop_defs().contains_key(&id));
 }
 
 #[test]
 fn sw_bga_stored() {
     let bms = parse("#SWBGA01 30:60:1:0:255,0,0,128 pattern.bmp");
     let id: BmpIndex = "01".try_into().unwrap();
-    assert!(bms.visual.sw_bga_defs.contains_key(&id));
+    assert!(bms.visual().sw_bga_defs().contains_key(&id));
 }
 
 #[test]
 fn argb_stored() {
     let bms = parse("#ARGB01 128,255,0,64");
     let id: BmpIndex = "01".try_into().unwrap();
-    assert!(bms.visual.argb_defs.contains_key(&id));
+    assert!(bms.visual().argb_defs().contains_key(&id));
 }
 
 #[test]
@@ -1189,19 +1198,19 @@ fn stp_event_parsed_from_header() {
 #[test]
 fn video_fps_stored() {
     let bms = parse("#VIDEOf/s 30");
-    assert_eq!(bms.visual.video_fps, Some(30.0));
+    assert_eq!(bms.visual().video_fps(), Some(30.0));
 }
 
 #[test]
 fn video_colors_stored() {
     let bms = parse("#VIDEOCOLORS 16");
-    assert_eq!(bms.visual.video_colors, Some(16.0));
+    assert_eq!(bms.visual().video_colors(), Some(16.0));
 }
 
 #[test]
 fn video_dly_stored() {
     let bms = parse("#VIDEODLY 1.5");
-    assert_eq!(bms.visual.video_dly, Some(1.5));
+    assert_eq!(bms.visual().video_dly(), Some(1.5));
 }
 
 #[test]
@@ -1219,8 +1228,9 @@ fn bmd_forces_base62_and_strips_inline_semicolons() {
         bmsrs_bms_parser::BmsParser::parse_with(&parsed.source_file(), &options, &mut |_| 1).bms;
 
     assert_eq!(bms.format, SourceFormat::Bmd);
-    assert_eq!(bms.audio.wav_sources.len(), 1);
-    let source = bms.audio.wav_sources.values().next().unwrap();
+    assert_eq!(bms.audio().wav_sources().len(), 1);
+    let wav_sources = bms.audio().wav_sources();
+    let source = wav_sources.values().next().unwrap();
     let bmsrs_bms_model::WavSource::Synth(params) = source else {
         panic!("expected synth source");
     };

@@ -29,12 +29,12 @@ impl BmsConverter<'_> {
         let mut wav_map = BTreeMap::new();
         let mut audio_assets = Vec::new();
         let mut synth_assets = BTreeMap::new();
-        for (&wav_id, source) in &bms_audio.wav_sources {
+        for (&wav_id, source) in &bms_audio.wav_sources() {
             #[expect(clippy::cast_possible_truncation, reason = "WAV count fits in u32")]
             let idx = AudioIndex::new(audio_assets.len() as u32);
             match source {
                 bmsrs_bms_model::WavSource::File(path) => {
-                    let resolved_path = bms_audio.path_wav.as_ref().map_or_else(
+                    let resolved_path = bms_audio.path_wav().map_or_else(
                         || PathBuf::from(path),
                         |prefix| Path::new(prefix).join(path),
                     );

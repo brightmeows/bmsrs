@@ -6,6 +6,7 @@ use helper::pos;
 use bmsrs_bms_model::{KeyType, NoteEvent};
 use bmsrs_bms_processor::Processor;
 use bmsrs_bms_processor::layout::Bme;
+use bmsrs_bms_values::{BmsHeaderGameplay, BmsHeaderResDefAudio, BmsHeaderTiming};
 use bmsrs_chart::{EventKind, Note, NoteKind};
 
 /// visible note inside LN range should be removed;
@@ -13,19 +14,19 @@ use bmsrs_chart::{EventKind, Note, NoteKind};
 #[test]
 fn visible_note_inside_lntype1_range_removed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "CC".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("c.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "CC".parse().unwrap(),
+        filename: "c.wav".to_owned(),
+    });
 
     // ch51 (long start) at slot 2 with wav BB
     bms.messages
@@ -94,15 +95,15 @@ fn visible_note_inside_lntype1_range_removed() {
 #[test]
 fn visible_note_at_ln_start_tick_suppressed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
 
     // LN from slot 0 to slot 4
     bms.messages
@@ -149,15 +150,15 @@ fn visible_note_at_ln_start_tick_suppressed() {
 #[test]
 fn visible_note_at_ln_end_tick_suppressed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
 
     bms.messages
         .long_note_events
@@ -203,19 +204,19 @@ fn visible_note_at_ln_end_tick_suppressed() {
 #[test]
 fn visible_note_on_different_lane_preserved() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "CC".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("c.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "CC".parse().unwrap(),
+        filename: "c.wav".to_owned(),
+    });
 
     // LN on lane 1
     bms.messages
@@ -277,15 +278,15 @@ fn visible_note_on_different_lane_preserved() {
 #[test]
 fn visible_note_at_unpaired_ln_start_suppressed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
 
     // Only a single LN event (unpaired, odd count)
     bms.messages
@@ -327,19 +328,19 @@ fn visible_note_at_unpaired_ln_start_suppressed() {
 #[test]
 fn visible_note_in_gap_between_lns_preserved() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "CC".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("c.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "CC".parse().unwrap(),
+        filename: "c.wav".to_owned(),
+    });
 
     // LN1: slot 0 → slot 2
     bms.messages
@@ -415,21 +416,21 @@ fn visible_note_in_gap_between_lns_preserved() {
 #[test]
 fn lnobj_visible_note_inside_range_removed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "CC".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("c.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "CC".parse().unwrap(),
+        filename: "c.wav".to_owned(),
+    });
     let ln_obj: bmsrs_bms_values::LnObjIndex = "FF".parse().unwrap();
-    bms.gameplay.ln_obj = Some(ln_obj);
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(ln_obj));
 
     // LN: start at slot 0 (wav AA), end at slot 4 (wav FF — LNOBJ marker)
     bms.messages.note_events.push(NoteEvent {
@@ -497,21 +498,22 @@ fn lnobj_visible_note_inside_range_removed() {
 #[test]
 fn lntype2_visible_note_inside_range_removed() {
     let mut bms = bmsrs_bms_model::Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "AA".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "BB".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "CC".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("c.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "AA".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "BB".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "CC".parse().unwrap(),
+        filename: "c.wav".to_owned(),
+    });
 
-    bms.gameplay.ln_type = Some(bmsrs_bms_values::LnNotation::Mgq);
+    bms.gameplay
+        .push(BmsHeaderGameplay::LnType(bmsrs_bms_values::LnNotation::Mgq));
 
     // LN: AA at slot 0, BB at slot 2, 00 at slot 4 → LN is AA..00 (tick 0..480)
     bms.messages

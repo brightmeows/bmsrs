@@ -158,20 +158,20 @@ impl BmsConverter<'_> {
     /// `#@BGA` (width/height form) is normalized to `#BGA` (bottom-right-corner
     /// form): `x2 = sx + w` and `y2 = sy + h`.
     pub fn build_bmp_map(&self) -> BTreeMap<BmpIndex, BmpEntry> {
-        let visual = &self.bms.visual;
+        let visual = self.bms.visual();
         let mut map: BTreeMap<BmpIndex, BmpEntry> = BTreeMap::new();
 
         // Collect every involved id (bmp_files, crop_defs, alt_crop_defs).
-        let mut ids: BTreeSet<BmpIndex> = visual.bmp_files.keys().copied().collect();
-        ids.extend(visual.crop_defs.keys().copied());
-        ids.extend(visual.alt_crop_defs.keys().copied());
+        let mut ids: BTreeSet<BmpIndex> = visual.bmp_files().keys().copied().collect();
+        ids.extend(visual.crop_defs().keys().copied());
+        ids.extend(visual.alt_crop_defs().keys().copied());
 
         for id in ids {
             // Crop definition: #BGA takes priority over #@BGA (the same id is
             // unlikely to appear in both). Both give (CropRect, source
             // bmp_index); #@BGA's w/h is normalized to the bottom-right corner.
             let crop_def = visual
-                .crop_defs
+                .crop_defs()
                 .get(&id)
                 .map(|p| {
                     (
@@ -187,7 +187,7 @@ impl BmsConverter<'_> {
                     )
                 })
                 .or_else(|| {
-                    visual.alt_crop_defs.get(&id).map(|p| {
+                    visual.alt_crop_defs().get(&id).map(|p| {
                         (
                             CropRect {
                                 x1: p.sx,
@@ -207,9 +207,9 @@ impl BmsConverter<'_> {
             let (crop, path_opt) = match crop_def {
                 Some((crop, source_index)) => (
                     Some(crop),
-                    resolve_bmp_path(&visual.bmp_files, source_index).cloned(),
+                    resolve_bmp_path(&visual.bmp_files(), source_index).cloned(),
                 ),
-                None => (None, visual.bmp_files.get(&id).cloned()),
+                None => (None, visual.bmp_files().get(&id).cloned()),
             };
 
             let Some(path) = path_opt else {
@@ -242,8 +242,8 @@ impl BmsConverter<'_> {
     #[expect(clippy::cast_possible_truncation, reason = "SWBGA count fits in u32")]
     pub fn build_swbga_map(&self) -> BTreeMap<BmpIndex, SwBgaResourceId> {
         self.bms
-            .visual
-            .sw_bga_defs
+            .visual()
+            .sw_bga_defs()
             .keys()
             .copied()
             .enumerate()
@@ -260,10 +260,10 @@ impl BmsConverter<'_> {
         &self,
         bmp_map: &BTreeMap<BmpIndex, BmpEntry>,
     ) -> Vec<SwBgaResource> {
-        let base = self.bms.gameplay.base.unwrap_or_default();
+        let base = self.bms.gameplay().base().unwrap_or_default();
         self.bms
-            .visual
-            .sw_bga_defs
+            .visual()
+            .sw_bga_defs()
             .values()
             .map(|def| {
                 let pattern = def
@@ -305,25 +305,27 @@ impl BmsConverter<'_> {
     #[expect(clippy::cast_possible_truncation, reason = "video params fit in u32")]
     #[expect(clippy::cast_sign_loss, reason = "clamped to non-negative before cast")]
     pub fn build_video_asset(&self) -> Result<Option<VideoAsset>, ProcessError> {
-        let visual = &self.bms.visual;
-        let (path, loop_playback) = if let Some(p) = &visual.video_file {
-            (p.clone(), true)
+        let visual = self.bms.visual();
+        let (path, loop_playback) = if let Some(p) = visual.video_file() {
+            (p.to_owned(), true)
         } else {
-            let Some(movie) = &visual.movie else {
+            let Some(movie) = visual.movie() else {
                 return Ok(None);
             };
-            (movie.clone(), false)
+            (movie.to_owned(), false)
         };
         let safe_path = sanitize_asset_path(std::path::Path::new(&path))
             .map_err(|error| ProcessError::ChartData(ChartError::from(error)))?;
         Ok(Some(VideoAsset {
             path: safe_path,
             loop_playback,
-            fps: visual.video_fps,
+            fps: visual.video_fps(),
             colors: visual
-                .video_colors
+                .video_colors()
                 .map(|colors| colors.max(0.0).round() as u32),
-            delay_frames: visual.video_dly.map(|delay| delay.max(0.0).round() as u32),
+            delay_frames: visual
+                .video_dly()
+                .map(|delay| delay.max(0.0).round() as u32),
         }))
     }
 }

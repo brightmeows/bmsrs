@@ -6,6 +6,7 @@ use helper::pos;
 use bmsrs_bms_model::{Bms, KeyType, LongNoteEvent, NoteEvent};
 use bmsrs_bms_processor::layout::Bme;
 use bmsrs_bms_processor::{ProcessWarningKind, Processor};
+use bmsrs_bms_values::{BmsHeaderResDefAudio, BmsHeaderTiming};
 use bmsrs_chart::{CustomEvent, EventKind, NoteExt, NoteKind};
 
 #[expect(
@@ -14,12 +15,12 @@ use bmsrs_chart::{CustomEvent, EventKind, NoteExt, NoteKind};
 )]
 fn chart_with_wav(names: &[&str]) -> Bms {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     for (index, name) in ["01", "AA", "BB", "CC"].iter().zip(names) {
-        bms.audio.wav_sources.insert(
-            (*index).parse().unwrap(),
-            bmsrs_bms_model::WavSource::File((*name).to_owned()),
-        );
+        bms.audio.push(BmsHeaderResDefAudio::Wav {
+            id: (*index).parse().unwrap(),
+            filename: (*name).to_owned(),
+        });
     }
     bms
 }

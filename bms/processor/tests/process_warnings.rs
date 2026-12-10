@@ -8,16 +8,17 @@ use bmsrs_bms_parser::BmsParser;
 use bmsrs_bms_processor::layout::Bme;
 use bmsrs_bms_processor::{ProcessWarningKind, Processor};
 use bmsrs_bms_syntax::SourceFile;
+use bmsrs_bms_values::{BmsHeaderGameplay, BmsHeaderResDefAudio, BmsHeaderTiming};
 
 #[test]
 fn missing_wav_key_produces_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     // Define WAV "01", but the note references the undefined "ZZ".
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -37,7 +38,7 @@ fn missing_wav_key_produces_warning() {
 #[test]
 fn missing_wav_key_carries_the_source_key() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -56,11 +57,11 @@ fn missing_wav_key_carries_the_source_key() {
 #[test]
 fn untermined_long_note_produces_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
     // In LNTYPE 1 mode, a single long-note event cannot be paired.
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 8),
@@ -80,12 +81,12 @@ fn untermined_long_note_produces_warning() {
 #[test]
 fn normal_chart_produces_no_warnings() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.total = Some(100.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::Total(100.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -101,7 +102,7 @@ fn normal_chart_produces_no_warnings() {
 #[test]
 fn missing_bpm_definition_produces_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     let bpm_id: bmsrs_bms_values::BpmIndex = "ZZ".parse().unwrap();
     // Reference an undefined BPM key.
     bms.messages.bpm_changes.push(BpmChange {
@@ -123,7 +124,7 @@ fn missing_bpm_definition_produces_warning() {
 #[test]
 fn process_still_returns_ok_with_warnings() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     // Reference an undefined WAV.
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
@@ -161,8 +162,8 @@ fn unparsable_bpm_value_produces_warning() {
 #[test]
 fn negative_volwav_is_dropped_with_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.vol_wav = Some(-5.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::VolWav(-5.0));
 
     let processed = Processor::process_with(&bms, Bme).unwrap();
     // A negative value used to saturate to Some(0) and silence the chart.
@@ -176,8 +177,8 @@ fn negative_volwav_is_dropped_with_warning() {
 #[test]
 fn oversized_volwav_is_clamped_with_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.vol_wav = Some(300.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::VolWav(300.0));
 
     let processed = Processor::process_with(&bms, Bme).unwrap();
     assert_eq!(processed.value.chart.chart_info().volwav_percent, Some(255));
@@ -193,8 +194,8 @@ fn oversized_volwav_is_clamped_with_warning() {
 #[test]
 fn in_range_volwav_produces_no_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.vol_wav = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::VolWav(120.0));
 
     let processed = Processor::process_with(&bms, Bme).unwrap();
     assert_eq!(processed.value.chart.chart_info().volwav_percent, Some(120));

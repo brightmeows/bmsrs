@@ -9,11 +9,11 @@ fn cst_builds_metadata_and_messages() {
     let result = BmsParser::parse(&parse.source_file(), &mut |_| 1);
     assert_eq!(
         (
-            result.bms.metadata.title,
-            result.bms.timing.bpm,
+            result.bms.metadata().title(),
+            result.bms.timing().bpm(),
             result.bms.messages.note_events.len()
         ),
-        (Some("A".to_owned()), Some(180.0), 1)
+        (Some("A"), Some(180.0), 1)
     );
 }
 
@@ -22,7 +22,7 @@ fn cst_selects_random_branch() {
     let parse =
         SourceFile::parse("#RANDOM 2\n#IF 1\n#TITLE A\n#ELSE\n#TITLE B\n#ENDIF\n#ENDRANDOM\n");
     let result = BmsParser::parse(&parse.source_file(), &mut |_| 2);
-    assert_eq!(result.bms.metadata.title, Some("B".to_owned()));
+    assert_eq!(result.bms.metadata().title(), Some("B"));
 }
 
 #[test]
@@ -82,5 +82,5 @@ fn from_document_accepts_custom_header_prefix() {
         ..Default::default()
     };
     let result = BmsParser::parse_document_with(&document, &options, &mut |_| 1).unwrap();
-    assert_eq!(result.bms.metadata.title, Some("A".to_owned()));
+    assert_eq!(result.bms.metadata().title(), Some("A"));
 }

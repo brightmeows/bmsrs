@@ -7,7 +7,7 @@ fn bms_parse_and_process_return_outcomes() {
         bmsrs::pipeline::SourceFormat::Bms,
     ))
     .expect("valid BMS");
-    assert_eq!(parsed.value.metadata.title.as_deref(), Some("A"));
+    assert_eq!(parsed.value.metadata().title(), Some("A"));
 
     let processed = bmsrs::bms::process(&parsed.value).expect("valid chart");
     assert_ne!(processed.value.chart.data().events().len(), 0);
@@ -24,7 +24,7 @@ fn bms_parse_reads_a_chart_from_a_path() {
         .expect("write fixture");
     let parsed = bmsrs::bms::parse(&path).expect("valid BMS file");
     std::fs::remove_file(&path).expect("remove fixture");
-    assert_eq!(parsed.value.metadata.title.as_deref(), Some("A"));
+    assert_eq!(parsed.value.metadata().title(), Some("A"));
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn bms_parse_with_accepts_declared_bytes_and_curated_option_types() {
         &mut |_| 1,
     )
     .expect("valid BMS bytes");
-    assert_eq!(parsed.value.metadata.title.as_deref(), Some("A"));
+    assert_eq!(parsed.value.metadata().title(), Some("A"));
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn java_random_seed_reproduces_branch_layout_and_replays() {
         &mut rng,
     )
     .expect("valid BMS");
-    let title_from_seed = recorded.value.metadata.title;
+    let title_from_seed = recorded.value.metadata().title().map(str::to_owned);
     assert!(
         title_from_seed.as_deref() == Some("ONE") || title_from_seed.as_deref() == Some("FIVE"),
         "a branch was selected: {title_from_seed:?}"
@@ -64,7 +64,10 @@ fn java_random_seed_reproduces_branch_layout_and_replays() {
         &bmsrs::bms::SyntaxOptions::default(),
     )
     .expect("replay ok");
-    assert_eq!(replayed.value.metadata.title, title_from_seed);
+    assert_eq!(
+        replayed.value.metadata().title(),
+        title_from_seed.as_deref()
+    );
 
     let drifted = text.replace("#RANDOM 5", "#RANDOM 4");
     let error = bmsrs::bms::parse_from_selection(
@@ -122,7 +125,7 @@ fn jbms_compat_mode_and_lr2_rng_run_through_the_facade() {
         &mut |_| 1,
     )
     .expect("parse should succeed");
-    assert_eq!(parsed.value.metadata.title.as_deref(), Some("zero"));
+    assert_eq!(parsed.value.metadata().title(), Some("zero"));
 
     // Both standard sources satisfy the draw contract, so one call site can
     // swap engines.
@@ -144,9 +147,9 @@ fn bmd_parse_file_selects_the_dialect_format() {
     std::fs::remove_file(&path).expect("remove fixture");
 
     assert_eq!(parsed.value.format, bmsrs::pipeline::SourceFormat::Bmd);
-    assert_eq!(parsed.value.audio.wav_sources.len(), 1);
+    assert_eq!(parsed.value.audio().wav_sources().len(), 1);
     assert!(matches!(
-        parsed.value.audio.wav_sources.values().next(),
+        parsed.value.audio().wav_sources().values().next(),
         Some(bmsrs::raw::bms::model::WavSource::Synth(_))
     ));
 }
@@ -284,7 +287,7 @@ fn control_flow_warning_stays_in_diagnostics() {
         &mut |_| 1,
     )
     .expect("a control-flow warning is not fatal");
-    assert_eq!(parsed.value.metadata.title.as_deref(), Some("A"));
+    assert_eq!(parsed.value.metadata().title(), Some("A"));
 
     let unclosed = parsed
         .diagnostics
@@ -326,7 +329,7 @@ fn bmd_bytes_declare_their_format() {
         bmsrs::bms::parse(Input::bytes(bytes.clone(), SourceFormat::Bmd)).expect("valid BMD bytes");
     assert_eq!(declared.value.format, SourceFormat::Bmd);
     assert!(matches!(
-        declared.value.audio.wav_sources.values().next(),
+        declared.value.audio().wav_sources().values().next(),
         Some(bmsrs::raw::bms::model::WavSource::Synth(_))
     ));
 
@@ -334,7 +337,7 @@ fn bmd_bytes_declare_their_format() {
     let plain = bmsrs::bms::parse(Input::bytes(bytes, SourceFormat::Bms)).expect("valid BMS bytes");
     assert_eq!(plain.value.format, SourceFormat::Bms);
     assert!(matches!(
-        plain.value.audio.wav_sources.values().next(),
+        plain.value.audio().wav_sources().values().next(),
         Some(bmsrs::raw::bms::model::WavSource::File(_))
     ));
 }
@@ -360,11 +363,11 @@ fn replay_takes_the_options_the_recording_was_made_with() {
 
     assert_eq!(recorded.value.format, replayed.value.format);
     assert_eq!(
-        recorded.value.audio.wav_sources,
-        replayed.value.audio.wav_sources
+        recorded.value.audio().wav_sources(),
+        replayed.value.audio().wav_sources()
     );
     assert!(matches!(
-        replayed.value.audio.wav_sources.values().next(),
+        replayed.value.audio().wav_sources().values().next(),
         Some(bmsrs::raw::bms::model::WavSource::Synth(_))
     ));
 }
