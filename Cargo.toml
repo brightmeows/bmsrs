@@ -3,7 +3,6 @@ resolver = "3"
 members = [
     "common/source",
     "bms/syntax",
-    "bms/analysis",
     "bms/model",
     "bms/values",
     "bms/values-derive",
@@ -52,7 +51,6 @@ workspace = true
 bmsrs-bms-writer.workspace = true
 bmsrs-source.workspace = true
 bmsrs-bms-syntax.workspace = true
-bmsrs-bms-analysis.workspace = true
 bmsrs-bms-model.workspace = true
 bmsrs-bms-parser.workspace = true
 bmsrs-bms-values.workspace = true
@@ -103,7 +101,6 @@ rowan = "0.17"
 bmsrs-bmson-model = { version = "0.0.5", path = "bmson/model" }
 bmsrs-source = { version = "0.0.5", path = "common/source" }
 bmsrs-bms-syntax = { version = "0.0.5", path = "bms/syntax" }
-bmsrs-bms-analysis = { version = "0.0.5", path = "bms/analysis" }
 bmsrs-bms-model = { version = "0.0.5", path = "bms/model" }
 bmsrs-bms-parser = { version = "0.0.5", path = "bms/parser" }
 bmsrs-bms-values = { version = "0.0.5", path = "bms/values" }

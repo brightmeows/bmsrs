@@ -506,11 +506,6 @@ pub mod raw {
             pub use bmsrs_bms_parser::*;
         }
 
-        /// BMS analysis layer: diagnostics, symbol index, and editor data.
-        pub mod analysis {
-            pub use bmsrs_bms_analysis::*;
-        }
-
         /// BMS processor.
         pub mod processor {
             pub use bmsrs_bms_processor::*;
