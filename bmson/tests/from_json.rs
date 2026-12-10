@@ -1,6 +1,6 @@
 //! Integration tests for `Bmson::from_json`.
 
-use bmsrs_bmson_model::{Bmson, BmsonError, UpgradeError};
+use bmsrs_bmson::model::{Bmson, BmsonError, UpgradeError};
 
 const fn v2_json() -> &'static str {
     r#"{

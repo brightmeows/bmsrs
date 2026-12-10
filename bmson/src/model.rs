@@ -514,7 +514,7 @@ impl Bmson {
     ///
     /// ```rust
     /// let json = r#"{"version":"2.0.0","song_info":{"title":"T","artist":"A","genre":"G"},"chart_info":{"level":1,"bga":{"bga_header":[],"bga_events":[],"layer_events":[],"poor_events":[]}},"chart_data":{"init_bpm":120}}"#;
-    /// let bmson = bmsrs_bmson_model::Bmson::from_json(json).unwrap();
+    /// let bmson = bmsrs_bmson::model::Bmson::from_json(json).unwrap();
     /// assert_eq!(bmson.song_info.title, "T");
     /// ```
     ///
@@ -578,7 +578,7 @@ pub enum DetectedVersion {
 ///
 /// ```rust
 /// let json = r#"{"version":"2.0.0","song_info":{}}"#;
-/// assert_eq!(bmsrs_bmson_model::DetectedVersion::detect(json).unwrap(), bmsrs_bmson_model::DetectedVersion::V2);
+/// assert_eq!(bmsrs_bmson::model::DetectedVersion::detect(json).unwrap(), bmsrs_bmson::model::DetectedVersion::V2);
 /// ```
 ///
 /// # Errors

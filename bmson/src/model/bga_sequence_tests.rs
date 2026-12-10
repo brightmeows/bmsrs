@@ -1,6 +1,6 @@
 //! bmson v0.2 legacy `bga_sequence` tests: deserialization and version carry.
 
-use crate::*;
+use crate::model::*;
 
 #[test]
 fn bga_sequence_deserializes_and_defaults_to_none() {

@@ -1,6 +1,6 @@
 //! BMSON to `Chart` conversion processor.
 //!
-//! [`Processor`] converts a `bmsrs_bmson_model::Bmson` (v2 root schema) into a
+//! [`Processor`] converts a `crate::model::Bmson` (v2 root schema) into a
 //! format-agnostic `Chart<BmsonNoteExt>` by applying a [`Layout`] mode
 //! family ([`Beat`], [`Pms`], or [`GenericLayout`] for n-keys).
 //!
@@ -9,14 +9,14 @@
 //! # Pipeline
 //!
 //! ```text
-//! bmsrs_bmson_model::Bmson -> Processor::process(bmson, layout) -> Chart<BmsonNoteExt>
+//! crate::model::Bmson -> Processor::process(bmson, layout) -> Chart<BmsonNoteExt>
 //! ```
 //!
 //! For v0/v1 files, convert to the root schema through `TryFrom` first.
 //!
 //! # Slicing
 //!
-//! Each `bmsrs_bmson_model::SoundChannel` is sliced into precomputed `AudioAsset`s at
+//! Each `crate::model::SoundChannel` is sliced into precomputed `AudioAsset`s at
 //! every unique note tick (see the internal `slice` module).
 
 mod error;
@@ -30,7 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bmsrs_bmson_model::{BpmEvent, StopEvent as BmsonStopEvent};
+use crate::model::{BpmEvent, StopEvent as BmsonStopEvent};
 use bmsrs_chart::{
     AudioAsset, AudioIndex, BgaFrame, BgaLayer, BgaResourceContent, BgaResourceId, BpmChange,
     Chart, ChartData, ChartError, ChartHints, ChartInfo, Damage, Event, EventKind, GaugeTotal,
@@ -40,16 +40,16 @@ use bmsrs_chart::{
 use bmsrs_pipeline::Outcome;
 use thiserror::Error;
 
-pub use crate::error::ProcessWarning;
-pub use crate::kaleid::BmsonKaleid;
+pub use error::ProcessWarning;
+pub use kaleid::BmsonKaleid;
 
-use crate::layout::{Beat, GenericLayout, Layout, Pms};
+use layout::{Beat, GenericLayout, Layout, Pms};
 
-use crate::slice::slice_channel;
+use slice::slice_channel;
 
 /// Per-note extension data for the BMSON format.
 ///
-/// Carries optional fields from `bmsrs_bmson_model::NoteEvent` that are not part of the
+/// Carries optional fields from `crate::model::NoteEvent` that are not part of the
 /// core chart model.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BmsonNoteExt {
@@ -122,7 +122,7 @@ pub struct Processed {
     pub kaleid: Option<BmsonKaleid>,
 }
 
-/// Zero-sized processor that converts [`bmsrs_bmson_model::Bmson`] into
+/// Zero-sized processor that converts [`crate::model::Bmson`] into
 /// [`Chart<BmsonNoteExt>`].
 ///
 /// Call [`process_with`](Self::process_with) with a mode-family layout, or
@@ -149,7 +149,7 @@ impl Processor {
         reason = "by value lets a zero-sized family be written bare: process_with(bmson, Beat)"
     )]
     pub fn process_with(
-        bmson: &bmsrs_bmson_model::Bmson,
+        bmson: &crate::model::Bmson,
         layout: impl Layout,
     ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
         Self::process_body(bmson, &|x| layout.map_x(x))
@@ -160,7 +160,7 @@ impl Processor {
     /// `beat-*` and `dj-*` hints map to [`Beat`]; `popn-*` maps to [`Pms`];
     /// `generic-nkeys` maps to [`GenericLayout`] with the given key count;
     /// non-standard extension hints
-    /// ([`ModeHint::Other`](bmsrs_bmson_model::ModeHint::Other)) fall back to [`Beat`]
+    /// ([`ModeHint::Other`](crate::model::ModeHint::Other)) fall back to [`Beat`]
     /// (the BMSON default), with a fallback warning recorded in
     /// the returned outcome.
     ///
@@ -175,18 +175,18 @@ impl Processor {
     ///   [`Lane::Key`]); otherwise every note would be dropped silently by the
     ///   empty key mapping.
     pub fn process_default(
-        bmson: &bmsrs_bmson_model::Bmson,
+        bmson: &crate::model::Bmson,
     ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
         match &bmson.chart_data.mode_hint {
-            bmsrs_bmson_model::ModeHint::Popn5k | bmsrs_bmson_model::ModeHint::Popn9k => {
+            crate::model::ModeHint::Popn5k | crate::model::ModeHint::Popn9k => {
                 Self::process_with(bmson, Pms)
             }
-            bmsrs_bmson_model::ModeHint::Generic(n) => {
+            crate::model::ModeHint::Generic(n) => {
                 let keys = u8::try_from(*n).map_err(|_e| ProcessError::InvalidKeyCount(*n))?;
                 let layout = GenericLayout::new(keys).ok_or(ProcessError::InvalidKeyCount(*n))?;
                 Self::process_with(bmson, layout)
             }
-            bmsrs_bmson_model::ModeHint::Other(hint) => {
+            crate::model::ModeHint::Other(hint) => {
                 let mut processed = Self::process_with(bmson, Beat)?;
                 processed
                     .diagnostics
@@ -200,7 +200,7 @@ impl Processor {
     /// Conversion body shared by [`process_with`](Self::process_with) and
     /// [`process_default`](Self::process_default).
     fn process_body(
-        bmson: &bmsrs_bmson_model::Bmson,
+        bmson: &crate::model::Bmson,
         decode: &impl Fn(u64) -> Option<(NoteSide, Lane)>,
     ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
         let bmson_data = &bmson.chart_data;
@@ -288,14 +288,14 @@ impl Processor {
 
 /// BMSON to [`Chart`] conversion context.
 ///
-/// Holds the source document [`bmsrs_bmson_model::Bmson`], the decode function, and the
+/// Holds the source document [`crate::model::Bmson`], the decode function, and the
 /// precomputed timing cache, along with `audio_assets` and `events` accumulator
 /// buffers, so conversion steps are organized as `&mut self` methods rather than
 /// free functions with `&mut` parameters. Used only inside
 /// [`Processor::process_body`].
 struct BmsonConverter<'a> {
     /// Source BMSON document.
-    bmson: &'a bmsrs_bmson_model::Bmson,
+    bmson: &'a crate::model::Bmson,
     /// Channel decode function (`x` to `(side, lane)`).
     decode: &'a dyn Fn(u64) -> Option<(NoteSide, Lane)>,
     /// Precomputed timing cache.
@@ -312,7 +312,7 @@ struct BmsonConverter<'a> {
     /// Recoverable warnings collected during processing.
     warnings: Vec<ProcessWarning>,
     /// Filter objects keyed by the first sliced audio asset of their channel.
-    filters: BTreeMap<AudioIndex, bmsrs_bmson_model::SoundFilter>,
+    filters: BTreeMap<AudioIndex, crate::model::SoundFilter>,
 }
 
 /// A note waiting to be merged at the same `(side, lane, tick)`.
@@ -713,7 +713,7 @@ fn fold_stops(stop_events: &[BmsonStopEvent]) -> Vec<(u64, u64)> {
 /// Returns [`TimingTrackError::InvalidBpm`] when `data.init_bpm` is invalid
 /// (zero or non-finite).
 fn build_timing(
-    data: &bmsrs_bmson_model::ChartData,
+    data: &crate::model::ChartData,
     resolution: u64,
 ) -> Result<TimingTrack, TimingTrackError> {
     let bpm_changes: Vec<BpmChange> = data.bpm_events.iter().map(build_bpm_change).collect();
@@ -737,8 +737,8 @@ fn build_timing(
     TimingTrack::new(data.init_bpm, resolution, bpm_changes, stops)
 }
 
-/// Build [`BmsonNoteExt`] from a BMSON [`NoteEvent`](bmsrs_bmson_model::NoteEvent).
-fn build_note_ext(ne: &bmsrs_bmson_model::NoteEvent) -> BmsonNoteExt {
+/// Build [`BmsonNoteExt`] from a BMSON [`NoteEvent`](crate::model::NoteEvent).
+fn build_note_ext(ne: &crate::model::NoteEvent) -> BmsonNoteExt {
     BmsonNoteExt {
         volume: ne.vol,
         pan: ne.pan,
@@ -752,37 +752,37 @@ fn build_note_ext(ne: &bmsrs_bmson_model::NoteEvent) -> BmsonNoteExt {
 }
 
 /// Convert beatoraja `t` LN mode into a format-agnostic hint.
-const fn ln_mode_to_hint(m: bmsrs_bmson_model::LnMode) -> LnTypeHint {
+const fn ln_mode_to_hint(m: crate::model::LnMode) -> LnTypeHint {
     match m {
-        bmsrs_bmson_model::LnMode::Cn => LnTypeHint::Cn,
-        bmsrs_bmson_model::LnMode::Hcn => LnTypeHint::Hcn,
-        bmsrs_bmson_model::LnMode::Hln => LnTypeHint::Hln,
+        crate::model::LnMode::Cn => LnTypeHint::Cn,
+        crate::model::LnMode::Hcn => LnTypeHint::Hcn,
+        crate::model::LnMode::Hln => LnTypeHint::Hln,
         _ => LnTypeHint::Ln, // Ln plus #[non_exhaustive] fallback.
     }
 }
 
-/// Convert `bmsrs_bmson_model::LnType` into the format-agnostic [`LnTypeHint`].
-const fn ln_type_to_hint(lt: bmsrs_bmson_model::LnType) -> LnTypeHint {
+/// Convert `crate::model::LnType` into the format-agnostic [`LnTypeHint`].
+const fn ln_type_to_hint(lt: crate::model::LnType) -> LnTypeHint {
     match lt {
-        bmsrs_bmson_model::LnType::Cn => LnTypeHint::Cn,
-        bmsrs_bmson_model::LnType::Hcn => LnTypeHint::Hcn,
-        bmsrs_bmson_model::LnType::Hln => LnTypeHint::Hln,
+        crate::model::LnType::Cn => LnTypeHint::Cn,
+        crate::model::LnType::Hcn => LnTypeHint::Hcn,
+        crate::model::LnType::Hln => LnTypeHint::Hln,
         _ => LnTypeHint::Ln, // Ln plus #[non_exhaustive] fallback.
     }
 }
 
-/// Convert `bmsrs_bmson_model::LnJudge` into the format-agnostic [`LnJudgeHint`].
-const fn ln_judge_to_hint(lj: bmsrs_bmson_model::LnJudge) -> LnJudgeHint {
+/// Convert `crate::model::LnJudge` into the format-agnostic [`LnJudgeHint`].
+const fn ln_judge_to_hint(lj: crate::model::LnJudge) -> LnJudgeHint {
     match lj {
-        bmsrs_bmson_model::LnJudge::Ticks => LnJudgeHint::Ticks,
+        crate::model::LnJudge::Ticks => LnJudgeHint::Ticks,
         _ => LnJudgeHint::Normal,
     }
 }
 
-/// Convert `bmsrs_bmson_model::LnLife` into the format-agnostic [`LnLifeHint`].
-const fn ln_life_to_hint(ll: bmsrs_bmson_model::LnLife) -> LnLifeHint {
+/// Convert `crate::model::LnLife` into the format-agnostic [`LnLifeHint`].
+const fn ln_life_to_hint(ll: crate::model::LnLife) -> LnLifeHint {
     match ll {
-        bmsrs_bmson_model::LnLife::Ticks => LnLifeHint::Ticks,
+        crate::model::LnLife::Ticks => LnLifeHint::Ticks,
         _ => LnLifeHint::Normal,
     }
 }
@@ -793,7 +793,7 @@ const fn ln_life_to_hint(ll: bmsrs_bmson_model::LnLife) -> LnLifeHint {
 /// into `bga_resources`: `bga_header` ids may be sparse or huge, and renumbering
 /// lets renderers safely index the resource table. Duplicate raw ids use the
 /// last occurrence (consistent with the schema note, since insert overwrites).
-fn build_bga_id_map(bga: &bmsrs_bmson_model::BGA) -> BTreeMap<u64, BgaResourceId> {
+fn build_bga_id_map(bga: &crate::model::BGA) -> BTreeMap<u64, BgaResourceId> {
     bga.bga_header
         .iter()
         .enumerate()
@@ -808,7 +808,7 @@ fn build_bga_id_map(bga: &bmsrs_bmson_model::BGA) -> BTreeMap<u64, BgaResourceId
 }
 
 /// Build [`SongInfo`] from BMSON song information.
-fn build_song_info(bmson: &bmsrs_bmson_model::Bmson) -> SongInfo {
+fn build_song_info(bmson: &crate::model::Bmson) -> SongInfo {
     SongInfo {
         title: bmson.song_info.title.clone(),
         artist: bmson.song_info.artist.clone(),
@@ -821,7 +821,7 @@ fn build_song_info(bmson: &bmsrs_bmson_model::Bmson) -> SongInfo {
 /// Returns the animation-clip id map (bmson v0.2 `bga_sequence`): each clip
 /// becomes a [`BgaResourceContent::Sequence`] resource indexed after the
 fn build_chart_info(
-    bmson: &bmsrs_bmson_model::Bmson,
+    bmson: &crate::model::Bmson,
 ) -> Result<(ChartInfo, BTreeMap<u64, BgaResourceId>), ProcessError> {
     let bga = &bmson.chart_info.bga;
     let header_ids = build_bga_id_map(bga);
@@ -921,8 +921,8 @@ fn build_chart_info(
     Ok((chart_info, clip_ids))
 }
 /// Infer the total playable key count from `mode_hint`.
-fn mode_key_count(mode: &bmsrs_bmson_model::ModeHint) -> Option<u8> {
-    use bmsrs_bmson_model::ModeHint;
+fn mode_key_count(mode: &crate::model::ModeHint) -> Option<u8> {
+    use crate::model::ModeHint;
 
     match mode {
         ModeHint::Beat5k
@@ -953,7 +953,7 @@ const fn build_bpm_change(e: &BpmEvent) -> BpmChange {
 /// to `last_tick`. The caller derives `last_tick` from the complete event set
 /// (including BGA) so every event type is covered.
 fn build_bar_lines(
-    lines: Option<&[bmsrs_bmson_model::BarLine]>,
+    lines: Option<&[crate::model::BarLine]>,
     resolution: u64,
     last_tick: u64,
 ) -> Vec<Event<BmsonNoteExt>> {

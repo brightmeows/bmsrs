@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::*;
+use crate::model::*;
 
 // v1 conversion tests
 
@@ -128,8 +128,8 @@ fn v1_with_null_arrays_handled() {
         "bga": { "bga_header": [], "bga_events": [], "layer_events": [], "poor_events": [] }
     }"#;
     let v1: v1::Bmson = serde_json::from_str(json).unwrap();
-    assert_eq!(v1.bpm_events, [] as [crate::BpmEvent; 0]);
-    assert_eq!(v1.stop_events, [] as [crate::StopEvent; 0]);
+    assert_eq!(v1.bpm_events, [] as [crate::model::BpmEvent; 0]);
+    assert_eq!(v1.stop_events, [] as [crate::model::StopEvent; 0]);
 }
 
 // v0 conversion tests
@@ -306,7 +306,7 @@ fn v0_bar_line_without_k_field() {
 #[test]
 fn v0_bar_line_k_dropped_when_converting_to_root() {
     let v0_bar = v0::BarLine { y: 960, k: Some(0) };
-    let root_bar: BarLine = crate::BarLine { y: 960 };
+    let root_bar: BarLine = crate::model::BarLine { y: 960 };
     assert_eq!(root_bar.y, v0_bar.y);
     // The k field exists only in v0.
 }

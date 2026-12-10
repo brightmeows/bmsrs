@@ -211,13 +211,13 @@ pub struct ConditionalBranch {
     pub default: bool,
     /// Sound channels active in this branch.
     #[serde(default)]
-    pub sound_channels: Vec<crate::SoundChannel>,
+    pub sound_channels: Vec<crate::model::SoundChannel>,
     /// Invisible key channels active in this branch.
     #[serde(default)]
-    pub key_channels: Vec<crate::KeyChannel>,
+    pub key_channels: Vec<crate::model::KeyChannel>,
     /// Mine channels active in this branch.
     #[serde(default)]
-    pub mine_channels: Vec<crate::MineChannel>,
+    pub mine_channels: Vec<crate::model::MineChannel>,
     /// Free-zone channels active in this branch.
     #[serde(default)]
     pub free_zone_channels: Vec<FreeZoneChannel>,
@@ -235,20 +235,20 @@ pub struct ConditionalBranch {
     pub dummy_potion_notes: Vec<DummyPotionNote>,
     /// BPM changes active in this branch.
     #[serde(default)]
-    pub bpm_events: Vec<crate::BpmEvent>,
+    pub bpm_events: Vec<crate::model::BpmEvent>,
     /// Stop events active in this branch.
     #[serde(default)]
-    pub stop_events: Vec<crate::StopEvent>,
+    pub stop_events: Vec<crate::model::StopEvent>,
     /// Scroll events active in this branch.
     #[serde(default)]
-    pub scroll_events: Vec<crate::ScrollEvent>,
+    pub scroll_events: Vec<crate::model::ScrollEvent>,
     /// Speed keyframes active in this branch.
     #[serde(default)]
     pub speed_events: Vec<SpeedEvent>,
     /// Bar lines active in this branch.
     #[serde(default)]
-    pub lines: Vec<crate::BarLine>,
+    pub lines: Vec<crate::model::BarLine>,
     /// BGA data active in this branch.
     #[serde(default)]
-    pub bga: crate::BGA,
+    pub bga: crate::model::BGA,
 }

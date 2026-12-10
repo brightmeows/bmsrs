@@ -121,7 +121,7 @@ impl<'de> Deserialize<'de> for ModeHint {
 
 /// Long-note type hint.
 ///
-/// Can be set at the chart level ([`crate::ChartData::ln_type_hint`]) and
+/// Can be set at the chart level ([`crate::model::ChartData::ln_type_hint`]) and
 /// overridden per note ([`NoteEvent::ln_type_hint`]).
 ///
 /// | Value | Meaning | Source |
@@ -264,7 +264,7 @@ pub struct NoteEvent {
     /// the field is missing. Also accepts `null`, treated as `0` (BGM).
     ///
     /// The exact mapping from channel number to screen lane depends on
-    /// [`crate::ChartData::mode_hint`]:
+    /// [`crate::model::ChartData::mode_hint`]:
     ///
     /// | Mode | Channels |
     /// |---|---|
@@ -279,7 +279,7 @@ pub struct NoteEvent {
     /// Tick offset of this note.
     ///
     /// All timing in bmson is based on ticks, not seconds. Ticks per quarter note
-    /// are given by [`crate::ChartData::resolution`] (default 240).
+    /// are given by [`crate::model::ChartData::resolution`] (default 240).
     pub y: u64,
 
     /// Note length in ticks.
@@ -350,7 +350,7 @@ pub struct NoteEvent {
 /// by the v0 and v1 upgrade paths.
 pub fn backfill_ln_type_hint(note: &mut NoteEvent) {
     if note.ln_type_hint.is_none() {
-        note.ln_type_hint = note.t.map(crate::ln_mode_to_type_hint);
+        note.ln_type_hint = note.t.map(crate::model::ln_mode_to_type_hint);
     }
 }
 
@@ -410,8 +410,10 @@ impl SoundChannel {
     /// `KaleidBeat` extension: filter objects are not part of the bmson schema
     /// or beatoraja. An ordinary file path returns `None`.
     #[must_use]
-    pub fn filter(&self) -> Option<crate::SoundFilter> {
-        self.name.to_str().and_then(crate::SoundFilter::parse)
+    pub fn filter(&self) -> Option<crate::model::SoundFilter> {
+        self.name
+            .to_str()
+            .and_then(crate::model::SoundFilter::parse)
     }
 }
 
@@ -678,7 +680,7 @@ pub const fn default_resolution() -> u64 {
 ///
 /// Negative values take their absolute value; `0` is kept as-is so the
 /// processor can apply the default-240 fallback with a warning.
-/// `null` and a missing field go through [`default_resolution`](crate::default_resolution)
+/// `null` and a missing field go through [`default_resolution`](crate::model::default_resolution)
 /// via `#[serde(default)]`.
 ///
 /// # Errors

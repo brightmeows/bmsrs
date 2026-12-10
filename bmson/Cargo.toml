@@ -1,5 +1,5 @@
 [package]
-name = "bmsrs-bmson-processor"
+name = "bmsrs-bmson"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,15 +13,18 @@ rust-version.workspace = true
 readme.workspace = true
 
 [dependencies]
-bmsrs-bmson-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+serde_with.workspace = true
 bmsrs-chart.workspace = true
 bmsrs-pipeline.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
-
-[lib]
+# Path-only: cargo publish resolves dev-dependencies from the registry while
+# packaging, and release-plz orders releases without dev-dependencies, so a
+# version requirement would fail when this crate publishes before them.
+bmsrs-bms-syntax = { path = "../bms/syntax" }
 
 [lints]
 workspace = true

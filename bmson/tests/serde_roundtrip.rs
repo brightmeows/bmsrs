@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use bmsrs_bmson_model::*;
+use bmsrs_bmson::model::*;
 
 /// Build a simple v2 chart for tests.
 fn make_test_bmson() -> Bmson {
@@ -143,11 +143,11 @@ fn bmson_null_lines_is_some_none() {
     assert!(bmson.chart_data.lines.is_none());
     assert_eq!(
         bmson.chart_data.bpm_events,
-        [] as [bmsrs_bmson_model::BpmEvent; 0]
+        [] as [bmsrs_bmson::model::BpmEvent; 0]
     );
     assert_eq!(
         bmson.chart_data.stop_events,
-        [] as [bmsrs_bmson_model::StopEvent; 0]
+        [] as [bmsrs_bmson::model::StopEvent; 0]
     );
 }
 
@@ -321,10 +321,10 @@ fn chart_data_ln_hints_roundtrip() {
 #[test]
 fn bga_default_is_empty() {
     let bga = BGA::default();
-    assert_eq!(bga.bga_header, [] as [bmsrs_bmson_model::BGAHeader; 0]);
-    assert_eq!(bga.bga_events, [] as [bmsrs_bmson_model::BGAEvent; 0]);
-    assert_eq!(bga.layer_events, [] as [bmsrs_bmson_model::BGAEvent; 0]);
-    assert_eq!(bga.poor_events, [] as [bmsrs_bmson_model::BGAEvent; 0]);
+    assert_eq!(bga.bga_header, [] as [bmsrs_bmson::model::BGAHeader; 0]);
+    assert_eq!(bga.bga_events, [] as [bmsrs_bmson::model::BGAEvent; 0]);
+    assert_eq!(bga.layer_events, [] as [bmsrs_bmson::model::BGAEvent; 0]);
+    assert_eq!(bga.poor_events, [] as [bmsrs_bmson::model::BGAEvent; 0]);
 }
 
 #[test]

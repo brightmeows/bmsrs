@@ -8,8 +8,8 @@
 //!
 //! | Direction | Trait | Notes |
 //! |---|---|---|
-//! | `v0::Bmson` to [`crate::Bmson`] | [`TryFrom`] | drops `BarLine.k`; maps `EventNote` by context; maps `t` to `ln_type_hint`; fills missing v2 fields with defaults |
-//! | [`crate::Bmson`] to `v0::Bmson` | [`TryFrom`] | merges `BpmEvent` and `StopEvent` back into `EventNote`; maps `ln_type_hint` to `t`; fills missing v0 fields with defaults |
+//! | `v0::Bmson` to [`crate::model::Bmson`] | [`TryFrom`] | drops `BarLine.k`; maps `EventNote` by context; maps `t` to `ln_type_hint`; fills missing v2 fields with defaults |
+//! | [`crate::model::Bmson`] to `v0::Bmson` | [`TryFrom`] | merges `BpmEvent` and `StopEvent` back into `EventNote`; maps `ln_type_hint` to `t`; fills missing v0 fields with defaults |
 //!
 //! # Serde
 //!
@@ -20,8 +20,8 @@
 //! | `bpmNotes` (alias `bpm_events`) | `bpm_notes` |
 //! | `stopEvents` / `stopNotes` | `stop_events` (both accepted) |
 //! | `soundChannel` (alias `sound_channels`) | `sound_channels` |
-//! | `bgaHeader` / `bgaNotes` / `layerNotes` / `poorNotes` | handled by the shared [`crate::BGA`] |
-//! | `ID` (inside BGAHeader, handled by [`crate::BGAHeader`]) | `id` |
+//! | `bgaHeader` / `bgaNotes` / `layerNotes` / `poorNotes` | handled by the shared [`crate::model::BGA`] |
+//! | `ID` (inside BGAHeader, handled by [`crate::model::BGAHeader`]) | `id` |
 //! | `lnType` (inside BmsonInfo) | `ln_type` |
 //! | `titleImage` (inside BmsonInfo) | `title_image` |
 //! | `t` (inside Note, beatoraja extension) | `t` |
@@ -29,7 +29,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-use crate::{LnMode, ModeHint};
+use crate::model::{LnMode, ModeHint};
 
 /// Top-level bmson object in the legacy v0.2.1 schema.
 ///
@@ -58,7 +58,7 @@ pub struct Bmson {
         rename = "bpmNotes",
         alias = "bpm_events",
         default,
-        deserialize_with = "crate::null_to_default"
+        deserialize_with = "crate::model::null_to_default"
     )]
     pub bpm_notes: Vec<EventNote>,
 
@@ -68,7 +68,7 @@ pub struct Bmson {
         rename = "stopEvents",
         alias = "stopNotes",
         default,
-        deserialize_with = "crate::null_to_default"
+        deserialize_with = "crate::model::null_to_default"
     )]
     pub stop_events: Vec<EventNote>,
 
@@ -78,17 +78,17 @@ pub struct Bmson {
 
     /// Background animation data.
     #[serde(rename = "bga")]
-    pub bga: crate::BGA,
+    pub bga: crate::model::BGA,
 
     /// Scroll speed events.
     #[serde(default)]
-    pub scroll_events: Vec<crate::ScrollEvent>,
+    pub scroll_events: Vec<crate::model::ScrollEvent>,
     /// Mine channels.
     #[serde(default)]
-    pub mine_channels: Vec<crate::MineChannel>,
+    pub mine_channels: Vec<crate::model::MineChannel>,
     /// Invisible key channels.
     #[serde(default)]
-    pub key_channels: Vec<crate::KeyChannel>,
+    pub key_channels: Vec<crate::model::KeyChannel>,
 }
 
 /// Metadata object for v0.2.1.
@@ -107,7 +107,7 @@ pub struct BmsonInfo {
     pub artist: String,
 
     /// Other contributors (`["key:value", ...]`).
-    #[serde(default, deserialize_with = "crate::null_to_default")]
+    #[serde(default, deserialize_with = "crate::model::null_to_default")]
     pub subartists: Vec<String>,
 
     /// Genre.
@@ -142,7 +142,7 @@ pub struct BmsonInfo {
     #[serde(
         rename = "backImage",
         default,
-        deserialize_with = "crate::de_opt_path",
+        deserialize_with = "crate::model::de_opt_path",
         skip_serializing_if = "Option::is_none"
     )]
     pub back_image: Option<PathBuf>,
@@ -151,7 +151,7 @@ pub struct BmsonInfo {
     #[serde(
         rename = "eyecatchImage",
         default,
-        deserialize_with = "crate::de_opt_path",
+        deserialize_with = "crate::model::de_opt_path",
         skip_serializing_if = "Option::is_none"
     )]
     pub eyecatch_image: Option<PathBuf>,
@@ -160,7 +160,7 @@ pub struct BmsonInfo {
     #[serde(
         rename = "bannerImage",
         default,
-        deserialize_with = "crate::de_opt_path",
+        deserialize_with = "crate::model::de_opt_path",
         skip_serializing_if = "Option::is_none"
     )]
     pub banner_image: Option<PathBuf>,
@@ -169,7 +169,7 @@ pub struct BmsonInfo {
     #[serde(
         rename = "previewMusic",
         default,
-        deserialize_with = "crate::de_opt_path",
+        deserialize_with = "crate::model::de_opt_path",
         skip_serializing_if = "Option::is_none"
     )]
     pub preview_music: Option<PathBuf>,
@@ -178,15 +178,15 @@ pub struct BmsonInfo {
     #[serde(
         rename = "titleImage",
         default,
-        deserialize_with = "crate::de_opt_path",
+        deserialize_with = "crate::model::de_opt_path",
         skip_serializing_if = "Option::is_none"
     )]
     pub title_image: Option<PathBuf>,
 
     /// Beat resolution (default 240).
     #[serde(
-        default = "crate::default_resolution",
-        deserialize_with = "crate::deserialize_resolution"
+        default = "crate::model::default_resolution",
+        deserialize_with = "crate::model::deserialize_resolution"
     )]
     pub resolution: u64,
 
@@ -216,7 +216,7 @@ pub struct BarLine {
 
 /// Unified timing event used for BPM changes and stops in v0.2.1.
 ///
-/// Split into [`crate::BpmEvent`] and [`crate::StopEvent`] in v1.0.0.
+/// Split into [`crate::model::BpmEvent`] and [`crate::model::StopEvent`] in v1.0.0.
 ///
 /// | Containing array | Meaning of `v` |
 /// |---|---|
@@ -236,23 +236,23 @@ pub struct EventNote {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SoundChannel {
     /// Audio file name.
-    #[serde(deserialize_with = "crate::de_path")]
+    #[serde(deserialize_with = "crate::model::de_path")]
     pub name: PathBuf,
     /// Notes referencing this audio file.
-    pub notes: Vec<crate::NoteEvent>,
+    pub notes: Vec<crate::model::NoteEvent>,
 }
 
-use crate::{BpmEvent, StopEvent};
-use crate::{ChartData, ChartInfo, SongInfo};
+use crate::model::{BpmEvent, StopEvent};
+use crate::model::{ChartData, ChartInfo, SongInfo};
 
-impl TryFrom<Bmson> for crate::Bmson {
-    type Error = crate::UpgradeError;
+impl TryFrom<Bmson> for crate::model::Bmson {
+    type Error = crate::model::UpgradeError;
 
     fn try_from(v0: Bmson) -> Result<Self, Self::Error> {
         let info = v0.info;
 
         if info.init_bpm <= 0.0 {
-            return Err(crate::UpgradeError::InvalidInitBpm { bpm: info.init_bpm });
+            return Err(crate::model::UpgradeError::InvalidInitBpm { bpm: info.init_bpm });
         }
 
         let song_info = SongInfo {
@@ -285,10 +285,10 @@ impl TryFrom<Bmson> for crate::Bmson {
             reason = "stop duration in v0 may be float; .round() then as u64 is spec-safe"
         )]
         let chart_data = ChartData {
-            mode_hint: info.mode_hint.unwrap_or(crate::ModeHint::Beat7k),
-            ln_type_hint: info.ln_type.map(crate::ln_mode_to_type_hint),
-            ln_judge_hint: crate::LnJudge::Normal,
-            ln_life_hint: crate::LnLife::Normal,
+            mode_hint: info.mode_hint.unwrap_or(crate::model::ModeHint::Beat7k),
+            ln_type_hint: info.ln_type.map(crate::model::ln_mode_to_type_hint),
+            ln_judge_hint: crate::model::LnJudge::Normal,
+            ln_life_hint: crate::model::LnLife::Normal,
             init_bpm: info.init_bpm,
             judge_multiplier: info.judge_rank / 100.0,
             life_multiplier: info.total / 100.0,
@@ -312,13 +312,13 @@ impl TryFrom<Bmson> for crate::Bmson {
             sound_channels: v0
                 .sound_channels
                 .into_iter()
-                .map(|ch| crate::SoundChannel {
+                .map(|ch| crate::model::SoundChannel {
                     name: ch.name,
                     note_events: ch
                         .notes
                         .into_iter()
                         .map(|mut note| {
-                            crate::common::backfill_ln_type_hint(&mut note);
+                            crate::model::common::backfill_ln_type_hint(&mut note);
                             note
                         })
                         .collect(),
@@ -350,20 +350,20 @@ impl TryFrom<Bmson> for crate::Bmson {
 }
 
 /// Convert v0 `BarLine` (with the extra `k` field) into the common `BarLine`.
-fn convert_bar_lines(lines: Vec<BarLine>) -> Vec<crate::BarLine> {
+fn convert_bar_lines(lines: Vec<BarLine>) -> Vec<crate::model::BarLine> {
     lines
         .into_iter()
-        .map(|bl| crate::BarLine { y: bl.y })
+        .map(|bl| crate::model::BarLine { y: bl.y })
         .collect()
 }
 
-impl TryFrom<crate::Bmson> for Bmson {
-    type Error = crate::UpgradeError;
+impl TryFrom<crate::model::Bmson> for Bmson {
+    type Error = crate::model::UpgradeError;
 
-    fn try_from(root: crate::Bmson) -> Result<Self, Self::Error> {
+    fn try_from(root: crate::model::Bmson) -> Result<Self, Self::Error> {
         let init_bpm = root.chart_data.init_bpm;
         if init_bpm <= 0.0 {
-            return Err(crate::UpgradeError::InvalidInitBpm { bpm: init_bpm });
+            return Err(crate::model::UpgradeError::InvalidInitBpm { bpm: init_bpm });
         }
 
         let info = BmsonInfo {
@@ -385,12 +385,12 @@ impl TryFrom<crate::Bmson> for Bmson {
             title_image: root.chart_info.title_image,
             resolution: root.chart_data.resolution,
             ln_type: root.chart_data.ln_type_hint.map(|hint| match hint {
-                crate::LnType::Cn => crate::LnMode::Cn,
-                crate::LnType::Hcn => crate::LnMode::Hcn,
-                crate::LnType::Hln => crate::LnMode::Hln,
+                crate::model::LnType::Cn => crate::model::LnMode::Cn,
+                crate::model::LnType::Hcn => crate::model::LnMode::Hcn,
+                crate::model::LnType::Hln => crate::model::LnMode::Hln,
                 // An explicit `ln` stays explicit so the undeclared state
                 // survives v2 -> v0 -> v2 roundtrips.
-                crate::LnType::Ln => crate::LnMode::Ln,
+                crate::model::LnType::Ln => crate::model::LnMode::Ln,
             }),
         };
 
@@ -441,10 +441,10 @@ impl TryFrom<crate::Bmson> for Bmson {
                             // Map v2 `ln_type_hint` to v0 `t` when not set.
                             if note.t.is_none() {
                                 note.t = note.ln_type_hint.map(|h| match h {
-                                    crate::LnType::Ln => LnMode::Ln,
-                                    crate::LnType::Cn => LnMode::Cn,
-                                    crate::LnType::Hcn => LnMode::Hcn,
-                                    crate::LnType::Hln => LnMode::Hln,
+                                    crate::model::LnType::Ln => LnMode::Ln,
+                                    crate::model::LnType::Cn => LnMode::Cn,
+                                    crate::model::LnType::Hcn => LnMode::Hcn,
+                                    crate::model::LnType::Hln => LnMode::Hln,
                                 });
                             }
                             note

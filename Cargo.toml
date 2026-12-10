@@ -8,8 +8,7 @@ members = [
     "bms/values-derive",
     "bms/parser",
     "bms/processor",
-    "bmson/model",
-    "bmson/processor",
+    "bmson",
     "common/chart",
     "common/player",
     "common/pipeline",
@@ -20,7 +19,7 @@ members = [
 default-members = [
     ".",
     "bms/*",
-    "bmson/*",
+    "bmson",
     "common/*",
 ]
 
@@ -41,7 +40,7 @@ readme.workspace = true
 
 [features]
 default = ["bmson"]
-bmson = ["dep:bmsrs-bmson-model", "dep:bmsrs-bmson-processor"]
+bmson = ["dep:bmsrs-bmson"]
 
 [lints]
 workspace = true
@@ -53,8 +52,7 @@ bmsrs-bms-model.workspace = true
 bmsrs-bms-parser.workspace = true
 bmsrs-bms-values.workspace = true
 bmsrs-bms-processor.workspace = true
-bmsrs-bmson-model = { workspace = true, optional = true }
-bmsrs-bmson-processor = { workspace = true, optional = true }
+bmsrs-bmson = { workspace = true, optional = true }
 bmsrs-chart.workspace = true
 bmsrs-player.workspace = true
 bmsrs-pipeline.workspace = true
@@ -96,7 +94,7 @@ criterion = "0.8"
 rowan = "0.17"
 
 # Local (path)
-bmsrs-bmson-model = { version = "0.0.5", path = "bmson/model" }
+bmsrs-bmson = { version = "0.0.5", path = "bmson" }
 bmsrs-source = { version = "0.0.5", path = "common/source" }
 bmsrs-bms-syntax = { version = "0.0.5", path = "bms/syntax" }
 bmsrs-bms-model = { version = "0.0.5", path = "bms/model" }
@@ -104,7 +102,6 @@ bmsrs-bms-parser = { version = "0.0.5", path = "bms/parser" }
 bmsrs-bms-values = { version = "0.0.5", path = "bms/values" }
 bmsrs-bms-values-derive = { version = "0.0.5", path = "bms/values-derive" }
 bmsrs-chart = { version = "0.0.5", path = "common/chart" }
-bmsrs-bmson-processor = { version = "0.0.5", path = "bmson/processor" }
 bmsrs-bms-processor = { version = "0.0.5", path = "bms/processor" }
 bmsrs-player = { version = "0.0.5", path = "common/player" }
 bmsrs-pipeline = { version = "0.0.5", path = "common/pipeline" }

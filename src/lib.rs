@@ -515,12 +515,12 @@ pub mod raw {
     pub mod bmson {
         /// BMSON model.
         pub mod model {
-            pub use bmsrs_bmson_model::*;
+            pub use bmsrs_bmson::model::*;
         }
 
         /// BMSON processor.
         pub mod processor {
-            pub use bmsrs_bmson_processor::*;
+            pub use bmsrs_bmson::processor::*;
         }
     }
 }

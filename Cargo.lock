@@ -87,8 +87,7 @@ dependencies = [
  "bmsrs-bms-processor",
  "bmsrs-bms-syntax",
  "bmsrs-bms-values",
- "bmsrs-bmson-model",
- "bmsrs-bmson-processor",
+ "bmsrs-bmson",
  "bmsrs-chart",
  "bmsrs-pipeline",
  "bmsrs-player",
@@ -167,24 +166,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmsrs-bmson-model"
+name = "bmsrs-bmson"
 version = "0.0.5"
 dependencies = [
- "derive_more",
+ "bmsrs-bms-syntax",
+ "bmsrs-chart",
+ "bmsrs-pipeline",
  "serde",
  "serde_json",
  "serde_with",
- "thiserror",
-]
-
-[[package]]
-name = "bmsrs-bmson-processor"
-version = "0.0.5"
-dependencies = [
- "bmsrs-bmson-model",
- "bmsrs-chart",
- "bmsrs-pipeline",
- "serde_json",
  "thiserror",
 ]
 

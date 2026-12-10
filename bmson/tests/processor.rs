@@ -6,13 +6,13 @@ use std::num::NonZeroU8;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use bmsrs_bmson_model::{
+use bmsrs_bmson::model::{
     BGA, BGAEvent, BGAHeader, BGASequence, BGASequenceFrame, BpmEvent, ChartData, ChartInfo,
     KeyChannel, KeyNote, LnType, MineChannel, MineNote, ModeHint, NoteEvent, SongInfo,
     SoundChannel, StopEvent,
 };
-use bmsrs_bmson_processor::layout::{Beat, GenericLayout, Layout as _, Pms};
-use bmsrs_bmson_processor::{BmsonNoteExt, ProcessError, ProcessWarning, Processor};
+use bmsrs_bmson::processor::layout::{Beat, GenericLayout, Layout as _, Pms};
+use bmsrs_bmson::processor::{BmsonNoteExt, ProcessError, ProcessWarning, Processor};
 use bmsrs_chart::mode::{Lane, NoteSide};
 use bmsrs_chart::{
     BgaLayer, BgaResourceContent, ChartError, Event, EventKind, GaugeTotal, JudgeRank, LnJudgeHint,
@@ -33,8 +33,8 @@ const fn key(n: u8) -> Lane {
 }
 
 /// Build a simple v2 BMSON chart for tests.
-fn make_simple_bmson() -> bmsrs_bmson_model::Bmson {
-    bmsrs_bmson_model::Bmson {
+fn make_simple_bmson() -> bmsrs_bmson::model::Bmson {
+    bmsrs_bmson::model::Bmson {
         version: "2.0.0".to_owned(),
         song_info: SongInfo {
             title: "Test".to_owned(),
@@ -61,8 +61,8 @@ fn make_simple_bmson() -> bmsrs_bmson_model::Bmson {
         chart_data: ChartData {
             mode_hint: ModeHint::Beat7k,
             ln_type_hint: Some(LnType::Ln),
-            ln_judge_hint: bmsrs_bmson_model::LnJudge::Normal,
-            ln_life_hint: bmsrs_bmson_model::LnLife::Normal,
+            ln_judge_hint: bmsrs_bmson::model::LnJudge::Normal,
+            ln_life_hint: bmsrs_bmson::model::LnLife::Normal,
             init_bpm: 140.0,
             resolution: 240,
             judge_multiplier: 1.0,
@@ -253,7 +253,7 @@ fn beatoraja_ln_mode_overrides_ln_type_hint() -> TestResult {
             y: 0,
             l: 240,
             c: false,
-            t: Some(bmsrs_bmson_model::LnMode::Cn),
+            t: Some(bmsrs_bmson::model::LnMode::Cn),
             up: None,
             ln_type_hint: Some(LnType::Hcn),
             ln_judge_hint: None,
@@ -735,10 +735,10 @@ fn scroll_events_converts_negative_values() -> TestResult {
     let mut bmson = make_simple_bmson();
     bmson
         .scroll_events
-        .push(bmsrs_bmson_model::ScrollEvent { y: 0, rate: -1.0 });
+        .push(bmsrs_bmson::model::ScrollEvent { y: 0, rate: -1.0 });
     bmson
         .scroll_events
-        .push(bmsrs_bmson_model::ScrollEvent { y: 960, rate: -0.5 });
+        .push(bmsrs_bmson::model::ScrollEvent { y: 960, rate: -0.5 });
 
     let chart = Processor::process_with(&bmson, Beat)?.value.chart;
 
@@ -847,7 +847,7 @@ fn process_scroll_events() -> TestResult {
     let mut bmson = make_simple_bmson();
     bmson
         .scroll_events
-        .push(bmsrs_bmson_model::ScrollEvent { y: 1920, rate: 2.0 });
+        .push(bmsrs_bmson::model::ScrollEvent { y: 1920, rate: 2.0 });
 
     let chart = Processor::process_with(&bmson, Beat)?.value.chart;
 
@@ -1115,9 +1115,9 @@ fn generic_layout_rejects_a_zero_key_count() {
 fn bar_lines_from_explicit_lines() -> TestResult {
     let mut bmson = make_simple_bmson();
     bmson.chart_data.lines = Some(vec![
-        bmsrs_bmson_model::BarLine { y: 0 },
-        bmsrs_bmson_model::BarLine { y: 960 },
-        bmsrs_bmson_model::BarLine { y: 1920 },
+        bmsrs_bmson::model::BarLine { y: 0 },
+        bmsrs_bmson::model::BarLine { y: 960 },
+        bmsrs_bmson::model::BarLine { y: 1920 },
     ]);
 
     let chart = Processor::process_with(&bmson, Beat)?.value.chart;
@@ -1151,9 +1151,9 @@ fn note_ext_fields() {
 #[test]
 fn chart_level_ln_hints_propagate() -> TestResult {
     let mut bmson = make_simple_bmson();
-    bmson.chart_data.ln_type_hint = Some(bmsrs_bmson_model::LnType::Cn);
-    bmson.chart_data.ln_judge_hint = bmsrs_bmson_model::LnJudge::Ticks;
-    bmson.chart_data.ln_life_hint = bmsrs_bmson_model::LnLife::Ticks;
+    bmson.chart_data.ln_type_hint = Some(bmsrs_bmson::model::LnType::Cn);
+    bmson.chart_data.ln_judge_hint = bmsrs_bmson::model::LnJudge::Ticks;
+    bmson.chart_data.ln_life_hint = bmsrs_bmson::model::LnLife::Ticks;
 
     let chart = Processor::process_with(&bmson, Beat)?.value.chart;
     assert_eq!(chart.data().ln_type_hint(), Some(LnTypeHint::Cn));
@@ -1165,7 +1165,7 @@ fn chart_level_ln_hints_propagate() -> TestResult {
 #[test]
 fn hln_hint_survives_into_the_chart() -> TestResult {
     let mut bmson = make_simple_bmson();
-    bmson.chart_data.ln_type_hint = Some(bmsrs_bmson_model::LnType::Hln);
+    bmson.chart_data.ln_type_hint = Some(bmsrs_bmson::model::LnType::Hln);
     bmson.chart_data.sound_channels.push(SoundChannel {
         name: PathBuf::from("hln.wav"),
         note_events: vec![NoteEvent {
@@ -1173,9 +1173,9 @@ fn hln_hint_survives_into_the_chart() -> TestResult {
             y: 0,
             l: 240,
             c: false,
-            t: Some(bmsrs_bmson_model::LnMode::Hln),
+            t: Some(bmsrs_bmson::model::LnMode::Hln),
             up: None,
-            ln_type_hint: Some(bmsrs_bmson_model::LnType::Hln),
+            ln_type_hint: Some(bmsrs_bmson::model::LnType::Hln),
             ln_judge_hint: None,
             ln_life_hint: None,
             vol: None,
@@ -1251,7 +1251,7 @@ fn process_poor_event_referencing_sequence_clip() -> TestResult {
         }]),
         bga_events: Vec::new(),
         layer_events: Vec::new(),
-        poor_events: vec![bmsrs_bmson_model::BGAEvent { y: 0, id: Some(7) }],
+        poor_events: vec![bmsrs_bmson::model::BGAEvent { y: 0, id: Some(7) }],
     };
 
     let chart = Processor::process_with(&bmson, Beat)?.value.chart;
@@ -1299,15 +1299,15 @@ fn bmson_total_stays_uninterpreted() -> TestResult {
 fn kaleid_extensions_reach_the_sidecar() {
     let mut bmson = make_simple_bmson();
     bmson.chart_info.comment = "note".to_owned();
-    bmson.speed_events = vec![bmsrs_bmson_model::SpeedEvent { y: 0, rate: 2.0 }];
-    bmson.potion_notes = vec![bmsrs_bmson_model::PotionNote {
+    bmson.speed_events = vec![bmsrs_bmson::model::SpeedEvent { y: 0, rate: 2.0 }];
+    bmson.potion_notes = vec![bmsrs_bmson::model::PotionNote {
         x: 1,
         y: 0,
         recovery: 10.0,
     }];
-    bmson.chart_data.sound_channels = vec![bmsrs_bmson_model::SoundChannel {
+    bmson.chart_data.sound_channels = vec![bmsrs_bmson::model::SoundChannel {
         name: "LPF 8000 200 96 Q4".into(),
-        note_events: vec![bmsrs_bmson_model::NoteEvent {
+        note_events: vec![bmsrs_bmson::model::NoteEvent {
             x: 1,
             y: 0,
             l: 0,
@@ -1336,17 +1336,17 @@ fn kaleid_extensions_reach_the_sidecar() {
     assert_eq!(kaleid.filters.len(), 1);
     assert_eq!(
         kaleid.filters.values().next().map(|filter| filter.kind),
-        Some(bmsrs_bmson_model::SoundFilterKind::Lpf)
+        Some(bmsrs_bmson::model::SoundFilterKind::Lpf)
     );
 }
 
 #[test]
 fn filters_cover_every_sliced_asset() {
     let mut bmson = make_simple_bmson();
-    bmson.chart_data.sound_channels = vec![bmsrs_bmson_model::SoundChannel {
+    bmson.chart_data.sound_channels = vec![bmsrs_bmson::model::SoundChannel {
         name: "LPF 8000 200 96 Q4".into(),
         note_events: vec![
-            bmsrs_bmson_model::NoteEvent {
+            bmsrs_bmson::model::NoteEvent {
                 x: 1,
                 y: 0,
                 l: 0,
@@ -1359,7 +1359,7 @@ fn filters_cover_every_sliced_asset() {
                 vol: None,
                 pan: None,
             },
-            bmsrs_bmson_model::NoteEvent {
+            bmsrs_bmson::model::NoteEvent {
                 x: 1,
                 y: 480,
                 l: 0,
@@ -1386,6 +1386,6 @@ fn filters_cover_every_sliced_asset() {
         kaleid
             .filters
             .values()
-            .all(|filter| { filter.kind == bmsrs_bmson_model::SoundFilterKind::Lpf })
+            .all(|filter| { filter.kind == bmsrs_bmson::model::SoundFilterKind::Lpf })
     );
 }
