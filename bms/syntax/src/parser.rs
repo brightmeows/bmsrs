@@ -26,6 +26,25 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// Construct a diagnostic.
+    ///
+    /// The shared raw vocabulary for the syntax and parser layers; later
+    /// layers copy it or flatten it into the facade diagnostic.
+    #[must_use]
+    pub fn new(
+        range: TextRange,
+        severity: Severity,
+        message: impl Into<String>,
+        code: DiagnosticCode,
+    ) -> Self {
+        Self {
+            range,
+            severity,
+            message: message.into(),
+            code,
+        }
+    }
+
     /// Construct a syntax error.
     fn syntax(range: TextRange, message: impl Into<String>) -> Self {
         Self {
@@ -52,12 +71,6 @@ impl Diagnostic {
         self.range
     }
 
-    /// Return the severity assigned by the syntax layer.
-    #[must_use]
-    pub const fn severity(&self) -> Severity {
-        self.severity
-    }
-
     /// Return the diagnostic message.
     #[must_use]
     pub fn message(&self) -> &str {
@@ -68,6 +81,18 @@ impl Diagnostic {
     #[must_use]
     pub const fn code(&self) -> DiagnosticCode {
         self.code
+    }
+
+    /// Return whether this diagnostic has error severity.
+    #[must_use]
+    pub const fn is_error(&self) -> bool {
+        matches!(self.severity, Severity::Error)
+    }
+}
+
+impl bmsrs_pipeline::HasSeverity for Diagnostic {
+    fn severity(&self) -> Severity {
+        self.severity
     }
 }
 
