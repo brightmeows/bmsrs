@@ -18,8 +18,8 @@ the caller already holds the `Bms` and reads `bms.gameplay()` / `bms.audio()`.
 |-------|---------|
 | `kaleid` | `KaleidBeat` declarations, extension-channel objects decoded from raw channel cells, conditional blocks, and BMD synth definitions keyed by audio index; `None` for ordinary charts |
 
-`#PATH_WAV` is applied to `AudioAsset.path`; the raw prefix stays in
-`Bms.audio.path_wav`.
+`#PATH_WAV` is applied to `AudioAsset.path`; the raw prefix stays in the header
+lists (`bms.audio().path_wav()`).
 
 ## Long-note modes and stop conversion
 
@@ -68,7 +68,7 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 | `key_count` | Sum of the maximum `Lane::Key` number per side across the event stream; `None` when there are no key notes |
 | Judge/life facts | BMS `#RANK`/`#DEFEXRANK` enter `ChartInfo.judge_rank` as `JudgeRank::BmsRank`/`DefExRank`; `#TOTAL` enters `ChartInfo.total` as `GaugeTotal::Concrete`. `ChartHints` carries no judge/life multiplier. Missing `#TOTAL` emits `MissingTotal` and stays `None`; no auto formula is applied |
 | Undefined reference warnings | Undefined BMP/TEXT/SWBGA/EXRANK references emit `MissingBmpDefinition`/`MissingTextDefinition`/`MissingSwBgaDefinition`/`MissingExRankDefinition` with the resolved key and tick; the corresponding event is dropped or carries a clear/blank semantics |
-| `#PATH_WAV` | Joined when constructing `AudioAsset.path`; the raw prefix stays in `Bms.audio.path_wav`; an absolute prefix makes the joined path unsafe and the process fails |
+| `#PATH_WAV` | Joined when constructing `AudioAsset.path`; the raw prefix stays in the header lists (`bms.audio().path_wav()`); an absolute prefix makes the joined path unsafe and the process fails |
 | Resource paths | Audio, BGA, video, and `ChartInfo` image paths go through `bmsrs_chart::sanitize_asset_path`: backslashes are treated as separators; absolute paths, drive prefixes, `..`, NUL, and empty paths reach `ChartError::UnsafePath` |
 | Warning shape | `ProcessWarning { span, kind }`; `ProcessWarningKind` carries the payload, `span` is the source line when available |
 | `#BPM 0` | Returns `ProcessError::ZeroBpm` instead of falling back to 130; the current time model cannot represent zero BPM |
@@ -82,13 +82,14 @@ implements the trait by delegating to `Pms` or `PmsBme`.
 The following fields are parsed by the parser into `Bms` but **deliberately not**
 converted into `Chart` by the processor. Their semantics belong to
 engine-specific judging, life, and playback logic, which is the consumer's
-player layer's responsibility. Raw values stay in the `Bms` header lists (`bms.gameplay()`,
-`Bms.audio`, and the corresponding `Chart` slots stay `None`.
+player layer's responsibility. Raw values stay in the `Bms` header lists
+(reachable through `bms.gameplay()`, `bms.audio()`, and their peers), and the
+corresponding `Chart` slots stay `None`.
 
 | Field | Source | Why deferred |
 |-------|--------|--------------|
 | `gameplay.ex_rank_defs` | `#EXRANKxx` | The A0 channel resolves its references into `Event::JudgeRank` percentages; the raw table stays reachable through `bms.gameplay().ex_rank_defs()` for the judgment system's `#DEFEXRANK` multiplication design |
-| `audio.ex_wav_params` / `wav_cmd` / `cdda` / `midifile` | audio definitions | The core `AudioAsset` carries only paths and slices; the remaining parameters stay in `Bms.audio` |
+| `audio.ex_wav_params` / `wav_cmd` / `cdda` / `midifile` | audio definitions | The core `AudioAsset` carries only paths and slices; the remaining parameters stay reachable through `bms.audio()` |
 
 ## Known limitations
 
@@ -97,7 +98,7 @@ feature is missing by accident.
 
 | Item | Status | Reassess when |
 |------|--------|---------------|
-| `#CDDA` / `#MIDIFILE` | only stored in `Bms.audio`; no playback abstraction | a player needs CD or MIDI sources |
+| `#CDDA` / `#MIDIFILE` | only stored in the audio header list; no playback abstraction | a player needs CD or MIDI sources |
 | KaleidBeat free zones | BMS text carries them as `BmsChannel::Extension`; `BmsKaleid.objects` holds them as `KaleidObjectKind::FreeZone`, and free-zone judgment semantics stay in the consumer's player | a player needs a shared free-zone evaluation model |
 | KaleidBeat conditional branches | structure, conditions, and branch rows are preserved; condition evaluation, DEFAULT-based scoring, and branch replay stay in the consumer's player | a player needs the shared evaluation model |
 | BMD synthesis audio | synthetic `AudioAsset.path` values (`bmd:<wav-id>`) and `BmsKaleid.synth`; a player without the sidecar sees them as missing files | a generic player needs a first-class synth source |

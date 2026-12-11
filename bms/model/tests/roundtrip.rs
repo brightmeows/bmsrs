@@ -161,3 +161,44 @@ fn encode_body_roundtrips_via_parse() {
         bmsrs_bms_values::BmsMessage::encode_body(["01", "02", "03"])
     );
 }
+
+#[test]
+fn duplicate_definitions_keep_their_override_order() {
+    // The author wrote z first and overrode it with a; the effective value is
+    // a.wav. A canonical sort would flip the winner, so the writer must keep
+    // stored order. The alias pair exercises the shared bpm_defs fold.
+    let text = "#WAV01 z.wav\n#WAV01 a.wav\n#EXBPM01 150\n#BPM01 120\n";
+    let bms = parse(text);
+    let written = Writer::write(&bms);
+    let reparsed = parse(&written);
+    let wav01 = "01".parse().unwrap();
+    assert_eq!(
+        reparsed.audio().wav_sources().get(&wav01),
+        bms.audio().wav_sources().get(&wav01),
+        "the last WAV declaration must stay the winner"
+    );
+    assert_eq!(
+        reparsed.timing().bpm_defs(),
+        bms.timing().bpm_defs(),
+        "the later alias must keep overriding the earlier one"
+    );
+}
+
+#[test]
+fn stp_is_written_once_and_accumulates_per_position() {
+    let text = "#TITLE S\n#STP 001.250 500\n#STP 001.250 300\n";
+    let bms = parse(text);
+    let written = Writer::write(&bms);
+    let count = written.lines().filter(|l| l.starts_with("#STP")).count();
+    assert_eq!(
+        count,
+        bms.messages.stp_events.len(),
+        "one line per stored event"
+    );
+    let reparsed = parse(&written);
+    assert_eq!(
+        reparsed.messages.stp_events.len(),
+        bms.messages.stp_events.len(),
+        "same-position entries accumulate instead of being deduplicated"
+    );
+}

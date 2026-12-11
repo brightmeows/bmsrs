@@ -287,8 +287,11 @@ impl Bms {
             BmsHeader::Kaleid(k) => self.kaleid.push(k),
             BmsHeader::Timing(mut t) => {
                 timing::normalize(&mut t, base);
-                // #STP crosses sub-structure boundaries.
-                if let BmsHeaderTiming::Stp { params } = &t {
+                // #STP crosses sub-structure boundaries: it shares the
+                // message position model, so `messages.stp_events` is its
+                // single store and it never enters the timing list (which
+                // the writer would otherwise emit a second time).
+                if let BmsHeaderTiming::Stp { params } = t {
                     messages.push_stp(messages::StpEvent {
                         position: messages::Position::new(
                             params.measure,
@@ -297,8 +300,9 @@ impl Bms {
                         ),
                         duration_ms: params.duration_ms,
                     });
+                } else {
+                    self.timing.push(t);
                 }
-                self.timing.push(t);
             }
             BmsHeader::ResDefAudio(mut a) => {
                 audio::normalize(&mut a, base);

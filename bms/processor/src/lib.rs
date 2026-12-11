@@ -333,6 +333,7 @@ impl BmsConverter<'_> {
     )]
     fn collect_judge_rank(&mut self) {
         let non_event = &self.bms.messages.non_event_data;
+        let ex_rank_defs = self.bms.gameplay().ex_rank_defs();
         for item in non_event
             .iter()
             .filter(|item| item.channel == RawChannel::Judge)
@@ -347,13 +348,7 @@ impl BmsConverter<'_> {
                     i as u32,
                     nonzero(total),
                 ));
-                let Some(percent) = self
-                    .bms
-                    .gameplay()
-                    .ex_rank_defs()
-                    .get(&ExRankIndex::from(*obj))
-                    .copied()
-                else {
+                let Some(percent) = ex_rank_defs.get(&ExRankIndex::from(*obj)).copied() else {
                     let span = self.message_span(item.measure, &[RawChannel::Judge]);
                     self.warnings.push(ProcessWarning::new(
                         span,
@@ -390,6 +385,12 @@ impl BmsConverter<'_> {
     )]
     fn collect_custom_events(&mut self, swbga_map: &BTreeMap<BmpIndex, SwBgaResourceId>) {
         let non_event = &self.bms.messages.non_event_data;
+        // Definition tables fold their header lists; build them once for the
+        // whole pass instead of per event.
+        let argb_defs = self.bms.visual().argb_defs();
+        let text_defs = self.bms.metadata().text_defs();
+        let change_option_defs = self.bms.gameplay().change_option_defs();
+        let seek_defs = self.bms.visual().seek_defs();
 
         // BGA layer mapping (channel to layer).
         let layer_of = |ch: RawChannel| -> Option<bmsrs_chart::BgaLayer> {
@@ -451,10 +452,7 @@ impl BmsConverter<'_> {
                             continue;
                         };
                         // The value is normalized; look it up directly.
-                        let Some((a, r, g, b)) = self
-                            .bms
-                            .visual()
-                            .argb_defs()
+                        let Some((a, r, g, b)) = argb_defs
                             .get(&BmpIndex::from(*obj))
                             .cloned()
                             .map(|p| (p.a, p.r, p.g, p.b))
@@ -483,13 +481,7 @@ impl BmsConverter<'_> {
                         // The value is normalized; look it up in text_defs
                         // directly. The text body travels with the event; an
                         // empty definition clears the display.
-                        let Some(text) = self
-                            .bms
-                            .metadata()
-                            .text_defs()
-                            .get(&TextIndex::from(*obj))
-                            .cloned()
-                        else {
+                        let Some(text) = text_defs.get(&TextIndex::from(*obj)).cloned() else {
                             let span = self.message_span(item.measure, &[RawChannel::Text]);
                             self.warnings.push(ProcessWarning::new(
                                 span,
@@ -515,10 +507,7 @@ impl BmsConverter<'_> {
                         // change_option_defs directly (F1+F2 are already
                         // resolved in the parser).
                         let opt_idx = ChangeOptionIndex::from(*obj);
-                        let value = self
-                            .bms
-                            .gameplay()
-                            .change_option_defs()
+                        let value = change_option_defs
                             .get(&opt_idx)
                             .cloned()
                             .unwrap_or_default();
@@ -539,13 +528,7 @@ impl BmsConverter<'_> {
                     RawChannel::Seek => {
                         // The value is normalized; look it up in seek_defs
                         // directly.
-                        let Some(ms) = self
-                            .bms
-                            .visual()
-                            .seek_defs()
-                            .get(&SeekIndex::from(*obj))
-                            .copied()
-                        else {
+                        let Some(ms) = seek_defs.get(&SeekIndex::from(*obj)).copied() else {
                             continue;
                         };
                         // VideoSeek.position is u64 (BmsCustomEvent derives Eq);
@@ -586,6 +569,7 @@ impl BmsConverter<'_> {
             .collect::<Result<_, ProcessError>>()?;
         bga_resources.extend(self.extra_bga_contents.iter().cloned());
         let video = self.build_video_asset()?;
+        let base = self.bms.gameplay().base().unwrap_or_default();
         // `#TEXT00` is the nanasi miss-time text; it belongs to the miss
         // system, not to channel 99 data.
         let miss_text = self
@@ -593,9 +577,7 @@ impl BmsConverter<'_> {
             .metadata()
             .text_defs()
             .iter()
-            .find(|(id, _)| {
-                id.to_index_in(self.bms.gameplay().base().unwrap_or_default()) == Some(0)
-            })
+            .find(|(id, _)| id.to_index_in(base) == Some(0))
             .map(|(_, value)| value.clone());
         // Judgment difficulty: #DEFEXRANK (percentage) refines #RANK (engine
         // specific index), so it wins when both are present.

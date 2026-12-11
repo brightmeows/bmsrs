@@ -23,20 +23,14 @@ macro_rules! push_header {
     }};
 }
 
-/// Emit one stored domain list in canonical order: stable sort by the
-/// formatted command text.
+/// Emit one stored domain list in stored order.
+///
+/// Sorting here would be wrong: last-wins override semantics live in the
+/// relative order of duplicate and alias declarations, so any reorder can
+/// flip the effective value after a reparse.
 macro_rules! emit {
     ($headers:expr, $out:expr) => {{
-        let mut sorted: Vec<_> = $headers.iter().collect();
-        sorted.sort_by_key(|header| {
-            let (command, value) = header.format_header();
-            if value.is_empty() {
-                command
-            } else {
-                format!("{command} {value}")
-            }
-        });
-        for header in sorted {
+        for header in $headers.iter() {
             push_header!(header, $out);
         }
     }};

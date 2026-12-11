@@ -37,10 +37,10 @@ commands.
 | `Bms` is rebuildable | the stored header lists roundtrip through the in-crate `writer::Writer` |
 | `.bmd` format | `Bms.format` is `Bmd`; `#WAV` values that parse as `SynthParams` become `WavSource::Synth` in `bms.audio().wav_sources()`, otherwise `WavSource::File`; the effective base is Base62 without rewriting `bms.gameplay().base()` |
 | `"00"` differs per channel | note channels mean no note; BPM ch03 means rest; LN/ext channels treat it as a value |
-| Normalization contract | insertion normalizes each header's index ids against the `#BASE` radix, with the Base62 family list applied per domain |
+| Normalization contract | `Bms::from_flat_tokens` insertion normalizes each header's index ids against the `#BASE` radix, with the Base62 family list applied per domain; headers pushed directly into the lists skip normalization, so the caller must supply ids consistent with the message indices, and view maps keep the stored ids |
 | Derived values are forbidden | store the raw literal; move damage, reference resolution, and table lookup to the processor |
 | Message source spans | `BmsMessage.span` is a whole-line `SourceSpan`; `Messages` keeps one span per `(measure, channel)` and exposes `line_span()` |
-| Canonical writer order | the writer emits each domain stably sorted by formatted command text, so repeated commands survive and output does not depend on source line order |
+| Canonical writer order | the writer emits each domain in stored (source) order: repeated commands survive, and last-wins overrides keep their winner because the effective value lives in the relative order |
 
 ## Tests
 

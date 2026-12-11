@@ -255,7 +255,9 @@ pub mod bms {
         let mut diagnostics: Vec<syntax::Diagnostic> = parse.errors().to_vec();
         diagnostics.extend(token_diagnostics(&all_tokens));
         let parsed = parser::BmsParser::parse_with(&file, options, rng);
-        diagnostics.extend(parsed.warnings);
+        // parsed.warnings repeats the selected-branch token errors already
+        // collected above from every line, so it is not extended here; the
+        // unselected-branch coverage comes from token_diagnostics(all_tokens).
         diagnostics.sort_by_key(|diagnostic| diagnostic.range().start());
         let flat = diagnostics
             .into_iter()

@@ -159,19 +159,21 @@ impl BmsConverter<'_> {
     /// form): `x2 = sx + w` and `y2 = sy + h`.
     pub fn build_bmp_map(&self) -> BTreeMap<BmpIndex, BmpEntry> {
         let visual = self.bms.visual();
+        let bmp_files = visual.bmp_files();
+        let crop_defs = visual.crop_defs();
+        let alt_crop_defs = visual.alt_crop_defs();
         let mut map: BTreeMap<BmpIndex, BmpEntry> = BTreeMap::new();
 
         // Collect every involved id (bmp_files, crop_defs, alt_crop_defs).
-        let mut ids: BTreeSet<BmpIndex> = visual.bmp_files().keys().copied().collect();
-        ids.extend(visual.crop_defs().keys().copied());
-        ids.extend(visual.alt_crop_defs().keys().copied());
+        let mut ids: BTreeSet<BmpIndex> = bmp_files.keys().copied().collect();
+        ids.extend(crop_defs.keys().copied());
+        ids.extend(alt_crop_defs.keys().copied());
 
         for id in ids {
             // Crop definition: #BGA takes priority over #@BGA (the same id is
             // unlikely to appear in both). Both give (CropRect, source
             // bmp_index); #@BGA's w/h is normalized to the bottom-right corner.
-            let crop_def = visual
-                .crop_defs()
+            let crop_def = crop_defs
                 .get(&id)
                 .map(|p| {
                     (
@@ -187,7 +189,7 @@ impl BmsConverter<'_> {
                     )
                 })
                 .or_else(|| {
-                    visual.alt_crop_defs().get(&id).map(|p| {
+                    alt_crop_defs.get(&id).map(|p| {
                         (
                             CropRect {
                                 x1: p.sx,
@@ -207,9 +209,9 @@ impl BmsConverter<'_> {
             let (crop, path_opt) = match crop_def {
                 Some((crop, source_index)) => (
                     Some(crop),
-                    resolve_bmp_path(&visual.bmp_files(), source_index).cloned(),
+                    resolve_bmp_path(&bmp_files, source_index).cloned(),
                 ),
-                None => (None, visual.bmp_files().get(&id).cloned()),
+                None => (None, bmp_files.get(&id).cloned()),
             };
 
             let Some(path) = path_opt else {

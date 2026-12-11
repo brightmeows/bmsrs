@@ -2,11 +2,13 @@
 //! [`Bms`] model.
 //!
 //! [`Writer`] regenerates BMS text from the structured model. The output is
-//! **canonical**: headers are emitted grouped by domain, and channel lines
-//! are sorted and merged by (measure, channel); comments, original line
-//! formatting, and blank lines are not preserved. Keep the original source
-//! text when byte fidelity matters; this module is the canonical rewrite
-//! after structural changes.
+//! **canonical**: headers are emitted grouped by domain in stored (source)
+//! order, and channel lines are sorted and merged by (measure, channel);
+//! comments, original line formatting, and blank lines are not preserved.
+//! Repeated commands all survive in their stored order, so a last-wins
+//! override keeps its winner. Keep the original source text when byte
+//! fidelity matters; this module is the canonical rewrite after structural
+//! changes.
 //!
 //! # Pipeline
 //!
