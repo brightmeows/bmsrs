@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-values-v0.0.5...bmsrs-bms-values-v0.0.6) - 2026-12-11
+
+### Bug Fixes
+
+- *(values)* [**breaking**] keep the header prefix on fallback commands (migration: BmsHeaderFallback gains a prefix field, and the first
+element of Bms.fallback_headers now carries the # or % prefix.)
+
+### Documentation
+
+- sync the crate matrix and layer rules with the slim-down workspace
+
+### Features
+
+- *(values-derive)* forward format_header through the dispatch enum
+
+### Testing
+
+- *(values)* table-drive header parsing tests
 ## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-values-v0.0.3...bmsrs-bms-values-v0.0.4) - 2026-11-30
 
 ### Documentation

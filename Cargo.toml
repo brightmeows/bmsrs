@@ -63,7 +63,7 @@ encoding_rs.workspace = true
 rayon.workspace = true
 
 [workspace.package]
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 license = "Apache-2.0"
 description = "BMS/BMSON format parsing, processing and playback toolkit"
@@ -93,17 +93,17 @@ criterion = "0.8"
 rowan = "0.17"
 
 # Local (path)
-bmsrs-bmson = { version = "0.0.5", path = "bmson" }
-bmsrs-source = { version = "0.0.5", path = "common/source" }
-bmsrs-bms-syntax = { version = "0.0.5", path = "bms/syntax" }
-bmsrs-bms-model = { version = "0.0.5", path = "bms/model" }
-bmsrs-bms-parser = { version = "0.0.5", path = "bms/parser" }
-bmsrs-bms-values = { version = "0.0.5", path = "bms/values" }
-bmsrs-bms-values-derive = { version = "0.0.5", path = "bms/values-derive" }
-bmsrs-chart = { version = "0.0.5", path = "common/chart" }
-bmsrs-bms-processor = { version = "0.0.5", path = "bms/processor" }
-bmsrs-player = { version = "0.0.5", path = "common/player" }
-bmsrs-pipeline = { version = "0.0.5", path = "common/pipeline" }
+bmsrs-bmson = { version = "0.0.6", path = "bmson" }
+bmsrs-source = { version = "0.0.6", path = "common/source" }
+bmsrs-bms-syntax = { version = "0.0.6", path = "bms/syntax" }
+bmsrs-bms-model = { version = "0.0.6", path = "bms/model" }
+bmsrs-bms-parser = { version = "0.0.6", path = "bms/parser" }
+bmsrs-bms-values = { version = "0.0.6", path = "bms/values" }
+bmsrs-bms-values-derive = { version = "0.0.6", path = "bms/values-derive" }
+bmsrs-chart = { version = "0.0.6", path = "common/chart" }
+bmsrs-bms-processor = { version = "0.0.6", path = "bms/processor" }
+bmsrs-player = { version = "0.0.6", path = "common/player" }
+bmsrs-pipeline = { version = "0.0.6", path = "common/pipeline" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

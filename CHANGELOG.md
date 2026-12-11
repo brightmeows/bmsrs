@@ -6,6 +6,66 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.5...bmsrs-v0.0.6) - 2026-12-11
+
+### Bug Fixes
+
+- *(model)* [**breaking**] keep header write order and give #STP one store (migration: canonical BMS output keeps each header domain in
+stored source order instead of sorted order; writers relying on the
+sorted intermediate form from this branch should re-derive it.)
+- *(values)* [**breaking**] keep the header prefix on fallback commands (migration: BmsHeaderFallback gains a prefix field, and the first
+element of Bms.fallback_headers now carries the # or % prefix.)
+
+### Documentation
+
+- sync the crate matrix and layer rules with the slim-down workspace
+- *(agents)* record vocabulary and diagnostic-shape rulings
+- *(agents)* drop the drifting release version from the status note
+- *(chart)* clarify pass-through semantics of map_custom and map_ext
+
+### Features
+
+- *(chart)* [**breaking**] expose note volume and pan through NoteExt (migration: NotePoint gains volume and pan fields, so struct literals
+must add them; BmsonNoteExt.vol is renamed volume.)
+- *(values-derive)* forward format_header through the dispatch enum
+
+### Other
+
+- Merge branch 'main' into docs/release-status-note
+
+### Refactoring
+
+- *(bmson)* [**breaking**] merge the model and processor crates into bmsrs-bmson (migration: the bmsrs-bmson-model and bmsrs-bmson-processor crates
+are gone from the registry surface; import from bmsrs-bmson (the
+facade path bmsrs::raw::bmson::model is unchanged).)
+- *(model)* [**breaking**] merge the writer crate into bmsrs-bms-model (migration: the bmsrs-bms-writer crate is gone from the registry
+surface; import Writer from bmsrs-bms-model::writer (the facade path)
+- *(model)* [**breaking**] store header commands as per-domain enum lists (migration: Bms domain fields become Vec<enum> lists; consumers
+switch field reads to the view accessors (bms.gameplay().total()),
+normalize-pending apply() and the writer's reconstruction are gone,
+BmsKaleid.declarations carries Vec<BmsHeaderKaleid>, and canonical
+output preserves repeated headers and sorts domains by formatted
+command.)
+- *(bmson)* [**breaking**] privatize the v0/v1 legacy schemas (migration: bmsrs_bmson_model::v0 and ::v1 are no longer public;
+legacy documents are read through Bmson::from_json, which upgrades to
+the root schema.)
+- *(parser)* [**breaking**] unify the raw diagnostic on the syntax shape (migration: bmsrs_bms_parser::Diagnostic is now a re-export of)
+- *(analysis)* [**breaking**] remove the analysis crate
+- *(player)* [**breaking**] unify range-query return shape as slice (migration: Player::notes_in_range and NoteTable::notes_in_range
+return &[NotePoint] instead of iterators over NoteRef / &NotePoint;
+replace .count() with .len() and drop the .point() indirection.)
+- *(facade)* [**breaking**] remove bmson::parse_file (migration: bmson::parse_file is removed; pass the path to bmson::parse.)
+- *(bms-processor)* [**breaking**] drop the gameplay and audio projection sidecars (migration: Processed loses its gameplay and audio fields, and the
+BmsGameplay and BmsAudio types are removed; read bms.gameplay and bms.audio
+instead.)
+
+### Security
+
+- *(deps)* update serde_json to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650
+
+### Testing
+
+- *(values)* table-drive header parsing tests
 ## [0.0.5](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.4...bmsrs-v0.0.5) - 2026-11-30
 
 ### Features

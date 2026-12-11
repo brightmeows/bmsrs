@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-pipeline-v0.0.5...bmsrs-pipeline-v0.0.6) - 2026-12-11
+
+### Documentation
+
+- sync the crate matrix and layer rules with the slim-down workspace
 ## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-pipeline-v0.0.3...bmsrs-pipeline-v0.0.4) - 2026-11-30
 
 ### Documentation
