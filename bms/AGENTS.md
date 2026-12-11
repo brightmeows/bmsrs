@@ -16,7 +16,6 @@ flowchart LR
     Par --> Model[bmsrs-bms-model]
     Model --> Proc[bmsrs-bms-processor]
     Proc --> Chart["Chart&lt;T&gt;"]
-    Syn --> Analysis[bmsrs-bms-analysis]
 ```
 
 Stage responsibilities live in each crate's AGENTS.md; the root file holds the

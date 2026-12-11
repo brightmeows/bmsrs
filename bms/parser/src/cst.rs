@@ -1,140 +1,29 @@
 //! Build `Bms` from a rowan CST or a lossless document.
 
 use std::collections::{HashMap, HashSet};
-use std::fmt;
 use std::num::NonZeroUsize;
 
 use bmsrs_bms_syntax::{
-    BranchMismatch, BranchSelection, ControlFlowRng, SourceFile, SyntaxLineKind, SyntaxOptions,
-    TextRange, TextSize,
+    BranchMismatch, BranchSelection, ControlFlowRng, Diagnostic, SourceFile, SyntaxLineKind,
+    SyntaxOptions, TextRange, TextSize,
 };
 use bmsrs_bms_values::{BmsToken, BmsTokenizeError};
-use bmsrs_pipeline::{DiagnosticCode, ErrorStrategy, HasSeverity, Severity, SourceSpan};
+use bmsrs_pipeline::{DiagnosticCode, ErrorStrategy, Severity, SourceSpan};
 use bmsrs_source::{Document, TextDecodeError};
 
 use bmsrs_bms_model::Bms;
 
 use crate::ParseOptions;
 
-/// What a [`Diagnostic`] reports.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DiagnosticKind {
-    /// Single-line value parse error.
-    Tokenize(BmsTokenizeError),
-    /// Document decode error.
-    Decode(TextDecodeError),
-    /// CST syntax or control-flow diagnostic, with its stable code.
-    Cst {
-        /// Diagnostic message.
-        message: String,
-        /// Stable code assigned by the syntax layer.
-        code: DiagnosticCode,
-    },
-}
-
-/// One diagnostic from CST or document parsing: a recoverable warning, or the
-/// error that stopped a `FailFast` parse.
-///
-/// Severity travels with the diagnostic rather than being implied by the
-/// channel it arrives on: a `CollectAll` parse keeps error-severity
-/// diagnostics in its warning list.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Diagnostic {
-    /// One-based line number.
-    pub line: NonZeroUsize,
-    /// Text range.
-    pub range: TextRange,
-    /// Severity assigned by the layer that produced the diagnostic.
-    pub severity: Severity,
-    /// What the diagnostic reports.
-    pub kind: DiagnosticKind,
-}
-
-impl Diagnostic {
-    /// A whole-document decode failure: line 1 and an empty range, because the
-    /// text never got far enough to have a position.
-    #[must_use]
-    pub fn decode(error: TextDecodeError) -> Self {
-        Self {
-            line: NonZeroUsize::MIN,
-            range: TextRange::empty(TextSize::from(0)),
-            severity: Severity::Error,
-            kind: DiagnosticKind::Decode(error),
-        }
-    }
-
-    /// Return whether this diagnostic has error severity.
-    #[must_use]
-    pub const fn is_error(&self) -> bool {
-        matches!(self.severity, Severity::Error)
-    }
-}
-
-impl HasSeverity for Diagnostic {
-    fn severity(&self) -> Severity {
-        self.severity
-    }
-}
-
-impl fmt::Display for Diagnostic {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let severity = match self.severity {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-            Severity::Information => "information",
-        };
-        match &self.kind {
-            DiagnosticKind::Cst { message, code } => {
-                write!(
-                    formatter,
-                    "{code} {severity} at {:?}: {message}",
-                    self.range
-                )
-            }
-            DiagnosticKind::Tokenize(error) => {
-                write!(formatter, "tokenization error at {:?}: {error}", self.range)
-            }
-            DiagnosticKind::Decode(error) => {
-                write!(formatter, "decode error at {:?}: {error}", self.range)
-            }
-        }
-    }
-}
-
-impl std::error::Error for Diagnostic {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match &self.kind {
-            DiagnosticKind::Cst { .. } => None,
-            DiagnosticKind::Tokenize(error) => Some(error),
-            DiagnosticKind::Decode(error) => Some(error),
-        }
-    }
-}
-
-impl From<Diagnostic> for bmsrs_pipeline::Diagnostic {
-    fn from(diagnostic: Diagnostic) -> Self {
-        let Diagnostic {
-            line,
-            range,
-            severity,
-            kind,
-        } = diagnostic;
-        let (message, code) = match kind {
-            DiagnosticKind::Cst { message, code } => (message, code),
-            DiagnosticKind::Tokenize(error) => (error.to_string(), DiagnosticCode::Tokenize),
-            DiagnosticKind::Decode(error) => (error.to_string(), DiagnosticCode::Decode),
-        };
-        Self::new(severity, message)
-            .with_span(SourceSpan::new(range.start().into(), range.end().into()))
-            .with_line(u32::try_from(line.get()).unwrap_or(u32::MAX))
-            .with_code(code)
-    }
-}
-
-impl From<&Diagnostic> for bmsrs_pipeline::Diagnostic {
-    fn from(diagnostic: &Diagnostic) -> Self {
-        Self::from(diagnostic.clone())
-    }
+/// A whole-document decode diagnostic: an empty range at the document start,
+/// because the text never got far enough to have a position.
+fn decode_diagnostic(error: TextDecodeError) -> Diagnostic {
+    Diagnostic::new(
+        TextRange::empty(TextSize::from(0)),
+        Severity::Error,
+        error.to_string(),
+        DiagnosticCode::Decode,
+    )
 }
 
 /// Result of building `Bms` from a CST.
@@ -213,7 +102,7 @@ impl BmsParser {
         );
         let warnings = token_diagnostics(&all_tokens)
             .into_iter()
-            .filter(|warning| selected_ranges.contains(&warning.range))
+            .filter(|warning| selected_ranges.contains(&warning.range()))
             .collect();
         BmsParse {
             bms,
@@ -249,13 +138,13 @@ impl BmsParser {
         options: &ParseOptions,
         rng: &mut R,
     ) -> Result<BmsParse, Diagnostic> {
-        let text = document.try_to_text().map_err(Diagnostic::decode)?;
+        let text = document.try_to_text().map_err(decode_diagnostic)?;
         let parse = SourceFile::parse_with(&text, &options.syntax);
         let file = parse.source_file();
         let all_tokens = Self::tokenize_lines_with(&file, &options.syntax);
-        let mut warnings = syntax_diagnostics(&parse, &file);
+        let mut warnings = parse.errors().to_vec();
         warnings.extend(token_diagnostics(&all_tokens));
-        warnings.sort_by_key(|warning| (warning.line, warning.range.start()));
+        warnings.sort_by_key(|warning| warning.range().start());
 
         if options.error_strategy == ErrorStrategy::FailFast
             && let Some(first_error) = warnings.iter().find(|warning| warning.is_error())
@@ -316,35 +205,18 @@ fn build_selected<R: ControlFlowRng + ?Sized>(
     )
 }
 
-/// Collect CST diagnostics, copying the severity the syntax layer assigned.
-fn syntax_diagnostics(parse: &bmsrs_bms_syntax::SyntaxParse, file: &SourceFile) -> Vec<Diagnostic> {
-    parse
-        .errors()
-        .iter()
-        .map(|error| Diagnostic {
-            line: file
-                .line_number_at(error.range().start())
-                .unwrap_or(NonZeroUsize::MIN),
-            range: error.range(),
-            severity: error.severity(),
-            kind: DiagnosticKind::Cst {
-                message: error.message().to_owned(),
-                code: error.code(),
-            },
-        })
-        .collect()
-}
-
 /// Collect single-line token errors.
 fn token_diagnostics(tokens: &[LineToken]) -> Vec<Diagnostic> {
     tokens
         .iter()
         .filter_map(|line| {
-            line.token.as_ref().err().map(|error| Diagnostic {
-                line: line.line,
-                range: line.range,
-                severity: Severity::Error,
-                kind: DiagnosticKind::Tokenize(error.clone()),
+            line.token.as_ref().err().map(|error| {
+                Diagnostic::new(
+                    line.range,
+                    Severity::Error,
+                    error.to_string(),
+                    DiagnosticCode::Tokenize,
+                )
             })
         })
         .collect()
@@ -492,7 +364,7 @@ impl BmsParser {
         }
         let warnings = token_diagnostics(&all_tokens)
             .into_iter()
-            .filter(|warning| selected_ranges.contains(&warning.range))
+            .filter(|warning| selected_ranges.contains(&warning.range()))
             .collect();
         Ok(BmsParse {
             bms: Bms::from_flat_tokens_with(tokens, options.format),

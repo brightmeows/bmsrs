@@ -18,7 +18,7 @@ use bmsrs_chart::audio::AudioIndex;
 #[derive(Debug, Clone, PartialEq)]
 pub struct BmsKaleid {
     /// Chart-local declaration headers.
-    pub declarations: bmsrs_bms_model::Kaleid,
+    pub declarations: Vec<bmsrs_bms_values::BmsHeaderKaleid>,
     /// Extension-channel objects in source order.
     pub objects: Vec<KaleidObject>,
     /// Runtime conditional blocks in source order.
@@ -111,7 +111,10 @@ pub fn build(
     synth: &BTreeMap<AudioIndex, bmsrs_bms_model::SynthParams>,
 ) -> Option<BmsKaleid> {
     let objects = collect_objects(bms);
-    if bms.kaleid.is_empty() && objects.is_empty() && bms.conditional.is_empty() && synth.is_empty()
+    if bms.kaleid().is_empty()
+        && objects.is_empty()
+        && bms.conditional.is_empty()
+        && synth.is_empty()
     {
         return None;
     }
@@ -125,7 +128,7 @@ pub fn build(
 
 /// Collect every object on an extension channel.
 fn collect_objects(bms: &Bms) -> Vec<KaleidObject> {
-    let base = bms.gameplay.base.unwrap_or(BmsBase::Base36);
+    let base = bms.gameplay().base().unwrap_or(BmsBase::Base36);
     let mut objects = Vec::default();
 
     for (&measure, channels) in bms.messages.raw() {

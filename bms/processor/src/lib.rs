@@ -161,7 +161,7 @@ impl Processor {
         bms: &Bms,
         layout: impl Layout,
     ) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
-        let init_bpm = bms.timing.bpm.unwrap_or(130.0);
+        let init_bpm = bms.timing().bpm().unwrap_or(130.0);
         if init_bpm == 0.0 {
             return Err(ProcessError::ZeroBpm);
         }
@@ -176,7 +176,7 @@ impl Processor {
             warnings: Vec::new(),
         };
 
-        let (wav_map, audio_assets, synth_assets) = BmsConverter::build_audio_assets(&bms.audio)?;
+        let (wav_map, audio_assets, synth_assets) = BmsConverter::build_audio_assets(&bms.audio())?;
         let bpm_changes = conv.build_bpm_changes();
         let bpm_lookup = BpmLookup::new(init_bpm, &bpm_changes);
 
@@ -285,7 +285,7 @@ impl Processor {
     /// [`ProcessError::ChartData`] when a resource path or chart invariant is
     /// invalid.
     pub fn process_default(bms: &Bms) -> Result<Outcome<Processed, ProcessWarning>, ProcessError> {
-        if bms.gameplay.oct_fp == Some(true) {
+        if bms.gameplay().oct_fp() {
             Self::process_with(bms, DscOctFp)
         } else {
             Self::process_with(bms, Bme)
@@ -333,6 +333,7 @@ impl BmsConverter<'_> {
     )]
     fn collect_judge_rank(&mut self) {
         let non_event = &self.bms.messages.non_event_data;
+        let ex_rank_defs = self.bms.gameplay().ex_rank_defs();
         for item in non_event
             .iter()
             .filter(|item| item.channel == RawChannel::Judge)
@@ -347,13 +348,7 @@ impl BmsConverter<'_> {
                     i as u32,
                     nonzero(total),
                 ));
-                let Some(percent) = self
-                    .bms
-                    .gameplay
-                    .ex_rank_defs
-                    .get(&ExRankIndex::from(*obj))
-                    .copied()
-                else {
+                let Some(percent) = ex_rank_defs.get(&ExRankIndex::from(*obj)).copied() else {
                     let span = self.message_span(item.measure, &[RawChannel::Judge]);
                     self.warnings.push(ProcessWarning::new(
                         span,
@@ -390,6 +385,12 @@ impl BmsConverter<'_> {
     )]
     fn collect_custom_events(&mut self, swbga_map: &BTreeMap<BmpIndex, SwBgaResourceId>) {
         let non_event = &self.bms.messages.non_event_data;
+        // Definition tables fold their header lists; build them once for the
+        // whole pass instead of per event.
+        let argb_defs = self.bms.visual().argb_defs();
+        let text_defs = self.bms.metadata().text_defs();
+        let change_option_defs = self.bms.gameplay().change_option_defs();
+        let seek_defs = self.bms.visual().seek_defs();
 
         // BGA layer mapping (channel to layer).
         let layer_of = |ch: RawChannel| -> Option<bmsrs_chart::BgaLayer> {
@@ -451,10 +452,7 @@ impl BmsConverter<'_> {
                             continue;
                         };
                         // The value is normalized; look it up directly.
-                        let Some((a, r, g, b)) = self
-                            .bms
-                            .visual
-                            .argb_defs
+                        let Some((a, r, g, b)) = argb_defs
                             .get(&BmpIndex::from(*obj))
                             .cloned()
                             .map(|p| (p.a, p.r, p.g, p.b))
@@ -483,13 +481,7 @@ impl BmsConverter<'_> {
                         // The value is normalized; look it up in text_defs
                         // directly. The text body travels with the event; an
                         // empty definition clears the display.
-                        let Some(text) = self
-                            .bms
-                            .metadata
-                            .text_defs
-                            .get(&TextIndex::from(*obj))
-                            .cloned()
-                        else {
+                        let Some(text) = text_defs.get(&TextIndex::from(*obj)).cloned() else {
                             let span = self.message_span(item.measure, &[RawChannel::Text]);
                             self.warnings.push(ProcessWarning::new(
                                 span,
@@ -515,10 +507,7 @@ impl BmsConverter<'_> {
                         // change_option_defs directly (F1+F2 are already
                         // resolved in the parser).
                         let opt_idx = ChangeOptionIndex::from(*obj);
-                        let value = self
-                            .bms
-                            .gameplay
-                            .change_option_defs
+                        let value = change_option_defs
                             .get(&opt_idx)
                             .cloned()
                             .unwrap_or_default();
@@ -539,13 +528,7 @@ impl BmsConverter<'_> {
                     RawChannel::Seek => {
                         // The value is normalized; look it up in seek_defs
                         // directly.
-                        let Some(ms) = self
-                            .bms
-                            .visual
-                            .seek_defs
-                            .get(&SeekIndex::from(*obj))
-                            .copied()
-                        else {
+                        let Some(ms) = seek_defs.get(&SeekIndex::from(*obj)).copied() else {
                             continue;
                         };
                         // VideoSeek.position is u64 (BmsCustomEvent derives Eq);
@@ -586,59 +569,61 @@ impl BmsConverter<'_> {
             .collect::<Result<_, ProcessError>>()?;
         bga_resources.extend(self.extra_bga_contents.iter().cloned());
         let video = self.build_video_asset()?;
+        let base = self.bms.gameplay().base().unwrap_or_default();
         // `#TEXT00` is the nanasi miss-time text; it belongs to the miss
         // system, not to channel 99 data.
         let miss_text = self
             .bms
-            .metadata
-            .text_defs
+            .metadata()
+            .text_defs()
             .iter()
-            .find(|(id, _)| id.to_index_in(self.bms.gameplay.base.unwrap_or_default()) == Some(0))
+            .find(|(id, _)| id.to_index_in(base) == Some(0))
             .map(|(_, value)| value.clone());
         // Judgment difficulty: #DEFEXRANK (percentage) refines #RANK (engine
         // specific index), so it wins when both are present.
-        let judge_rank = match (self.bms.gameplay.def_ex_rank, self.bms.gameplay.rank) {
+        let judge_rank = match (
+            self.bms.gameplay().def_ex_rank(),
+            self.bms.gameplay().rank(),
+        ) {
             (Some(value), _) => Some(JudgeRank::DefExRank(value)),
             (None, Some(rank)) => Some(JudgeRank::BmsRank(rank_value(rank))),
             (None, None) => None,
         };
         Ok((
             SongInfo {
-                title: self.bms.metadata.title.clone().unwrap_or_default(),
-                artist: self.bms.metadata.artist.clone().unwrap_or_default(),
-                genre: self.bms.metadata.genre.clone().unwrap_or_default(),
+                title: self.bms.metadata().title().unwrap_or_default().to_owned(),
+                artist: self.bms.metadata().artist().unwrap_or_default().to_owned(),
+                genre: self.bms.metadata().genre().unwrap_or_default().to_owned(),
             },
             ChartInfo {
-                subtitle: self.bms.metadata.subtitle.clone().unwrap_or_default(),
+                subtitle: self
+                    .bms
+                    .metadata()
+                    .subtitle()
+                    .unwrap_or_default()
+                    .to_owned(),
                 chart_name: String::new(),
-                level: self.bms.display.play_level.map_or(0, |l| l as u64),
+                level: self.bms.display().play_level().map_or(0, |l| l as u64),
                 subartists: self
                     .bms
-                    .metadata
-                    .sub_artist
-                    .as_deref()
+                    .metadata()
+                    .sub_artist()
                     .map(|s| vec![s.to_owned()])
                     .unwrap_or_default(),
                 title_image: None,
-                back_image: Self::normalize_optional_asset_path(
-                    self.bms.display.back_bmp.as_ref(),
-                )?,
+                back_image: Self::normalize_optional_asset_path(self.bms.display().back_bmp())?,
                 eyecatch_image: Self::normalize_optional_asset_path(
-                    self.bms.display.stage_file.as_ref(),
+                    self.bms.display().stage_file(),
                 )?,
-                banner_image: Self::normalize_optional_asset_path(
-                    self.bms.display.banner.as_ref(),
-                )?,
-                preview_music: Self::normalize_optional_asset_path(
-                    self.bms.display.preview.as_ref(),
-                )?,
+                banner_image: Self::normalize_optional_asset_path(self.bms.display().banner())?,
+                preview_music: Self::normalize_optional_asset_path(self.bms.display().preview())?,
                 miss_text,
                 bga_resources,
                 swbga_resources,
                 video,
                 key_count: key_count(&self.events),
                 judge_rank,
-                total: self.bms.gameplay.total.map(GaugeTotal::Concrete),
+                total: self.bms.gameplay().total().map(GaugeTotal::Concrete),
                 volwav_percent: self.volwav_percent(),
             },
         ))
@@ -650,9 +635,7 @@ impl BmsConverter<'_> {
     ///
     /// Returns [`ProcessError::ChartData`] when the path is not a safe relative
     /// path.
-    fn normalize_optional_asset_path(
-        path: Option<&String>,
-    ) -> Result<Option<String>, ProcessError> {
+    fn normalize_optional_asset_path(path: Option<&str>) -> Result<Option<String>, ProcessError> {
         path.map(|raw| {
             sanitize_asset_path(std::path::Path::new(raw))
                 .map(|safe| safe.to_string_lossy().into_owned())
@@ -668,7 +651,7 @@ impl BmsConverter<'_> {
     /// so the caller keeps its own default; a value above the `u8` range is
     /// clamped to 255 with a warning.
     fn volwav_percent(&mut self) -> Option<u8> {
-        let value = self.bms.gameplay.vol_wav?;
+        let value = self.bms.gameplay().vol_wav()?;
         if value < 0.0 {
             self.warnings.push(ProcessWarning::new(
                 None,
@@ -724,7 +707,7 @@ impl BmsConverter<'_> {
     /// The processor does not synthesize a missing or invalid `#TOTAL`; the
     /// consumer owns the gauge formula and fallback.
     fn collect_total_warnings(&mut self) {
-        match self.bms.gameplay.total {
+        match self.bms.gameplay().total() {
             None => self
                 .warnings
                 .push(ProcessWarning::new(None, ProcessWarningKind::MissingTotal)),
@@ -780,7 +763,7 @@ impl BmsConverter<'_> {
             }
             _ => false,
         });
-        let declaration = match self.bms.gameplay.player {
+        let declaration = match self.bms.gameplay().player() {
             Some(PlayerMode::Single) => Some((1u8, second_side_present)),
             Some(PlayerMode::Couple) => Some((2, second_side_present)),
             _ => None,

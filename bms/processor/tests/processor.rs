@@ -14,7 +14,10 @@ use bmsrs_bms_model::{
 use bmsrs_bms_processor::custom_event::BmsCustomEvent;
 use bmsrs_bms_processor::layout::{Bme, ChannelPos, DscOctFp, Layout as _, Nanasi, Pms, PmsBme};
 use bmsrs_bms_processor::{ProcessError, ProcessWarningKind, Processor};
-use bmsrs_bms_values::{BmsChannel, BpmIndex, LnObjIndex, Rank};
+use bmsrs_bms_values::{
+    BmsChannel, BmsHeaderGameplay, BmsHeaderKaleid, BmsHeaderMetadata, BmsHeaderResDefAudio,
+    BmsHeaderResDefVisual, BmsHeaderTiming, BpmIndex, LnObjIndex, Rank,
+};
 use bmsrs_chart::mode::{Lane, NoteSide};
 use bmsrs_chart::{BgaLayer, CustomEvent, EventKind, Note, NoteExt, NoteKind, TimingTrack};
 
@@ -88,11 +91,11 @@ fn nanasi_maps_foot_pedal_channel_17() {
 #[test]
 fn process_basic_note() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -126,11 +129,11 @@ fn process_basic_note() {
 #[test]
 fn process_key_count_uses_used_lanes() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     for lane in [1, 2, 3, 4, 5, 8, 9] {
         bms.messages.note_events.push(NoteEvent {
             position: pos(0, 0, 8),
@@ -149,7 +152,7 @@ fn process_key_count_uses_used_lanes() {
 #[test]
 fn process_rejects_zero_bpm() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(0.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(0.0));
 
     let result = Processor::process_with(&bms, Bme);
 
@@ -161,9 +164,10 @@ fn undefined_bmp_reference_clears_layer_with_warning() {
     // Referencing an undefined BMP index clears the layer instead of showing
     // a resource; the reference also warns.
     let mut bms = Bms::default();
-    bms.visual
-        .bmp_files
-        .insert("01".parse().unwrap(), "a.bmp".to_owned());
+    bms.visual.push(BmsHeaderResDefVisual::Bmp {
+        id: "01".parse().unwrap(),
+        filename: "a.bmp".to_owned(),
+    });
     bms.messages.bga_events.push(BgaEvent {
         position: pos(1, 0, 1),
         layer: BmsBgaLayer::Base,
@@ -201,9 +205,10 @@ fn undefined_bmp_reference_clears_layer_with_warning() {
 #[test]
 fn text00_definition_becomes_miss_text_without_channel_event() {
     let mut bms = Bms::default();
-    bms.metadata
-        .text_defs
-        .insert("00".parse().unwrap(), "miss text".to_owned());
+    bms.metadata.push(BmsHeaderMetadata::Text {
+        id: "00".parse().unwrap(),
+        value: "miss text".to_owned(),
+    });
 
     let processed = Processor::process_with(&bms, Bme).unwrap();
     assert_eq!(
@@ -330,9 +335,9 @@ fn undefined_exrank_reference_warns_and_is_skipped() {
 #[test]
 fn gameplay_headers_enter_chart_info() {
     let mut bms = Bms::default();
-    bms.gameplay.def_ex_rank = Some(150.0);
-    bms.gameplay.total = Some(200.0);
-    bms.gameplay.vol_wav = Some(120.0);
+    bms.gameplay.push(BmsHeaderGameplay::DefExRank(150.0));
+    bms.gameplay.push(BmsHeaderGameplay::Total(200.0));
+    bms.gameplay.push(BmsHeaderGameplay::VolWav(120.0));
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
     let info = chart.chart_info();
@@ -347,12 +352,14 @@ fn gameplay_headers_enter_chart_info() {
 #[test]
 fn bga_resource_kind_infers_video_extension() {
     let mut bms = Bms::default();
-    bms.visual
-        .bmp_files
-        .insert("01".parse().unwrap(), "clip.mp4".to_owned());
-    bms.visual
-        .bmp_files
-        .insert("02".parse().unwrap(), "img.png".to_owned());
+    bms.visual.push(BmsHeaderResDefVisual::Bmp {
+        id: "01".parse().unwrap(),
+        filename: "clip.mp4".to_owned(),
+    });
+    bms.visual.push(BmsHeaderResDefVisual::Bmp {
+        id: "02".parse().unwrap(),
+        filename: "img.png".to_owned(),
+    });
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
     let resources = chart.chart_info().bga_resources.as_slice();
@@ -372,7 +379,7 @@ fn bga_resource_kind_infers_video_extension() {
 #[test]
 fn rank_header_maps_to_bms_rank_kind() {
     let mut bms = Bms::default();
-    bms.gameplay.rank = Some(Rank::Hard);
+    bms.gameplay.push(BmsHeaderGameplay::Rank(Rank::Hard));
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
     assert_eq!(
@@ -461,12 +468,13 @@ fn negative_stp_entry_warns_and_is_skipped() {
 #[test]
 fn process_applies_path_wav_to_audio_asset() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.path_wav = Some("snd".to_owned());
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio
+        .push(BmsHeaderResDefAudio::PathWav("snd".to_owned()));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
 
@@ -479,12 +487,12 @@ fn process_applies_path_wav_to_audio_asset() {
 #[test]
 fn process_default_detects_oct_fp_layout() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.oct_fp = Some(true);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::OctFp);
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 2,
@@ -509,11 +517,11 @@ fn process_default_detects_oct_fp_layout() {
 fn process_key7_note_lands_on_key_seven() {
     // End-to-end regression for the KEY7 channel 19 drop bug.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("k7.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "k7.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -542,7 +550,7 @@ fn process_key7_note_lands_on_key_seven() {
 #[test]
 fn process_zero_bpm_returns_error() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(0.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(0.0));
     let result = Processor::process_with(&bms, Bme);
     assert!(result.is_err());
 }
@@ -550,7 +558,7 @@ fn process_zero_bpm_returns_error() {
 #[test]
 fn process_negative_bpm_is_rejected() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(-120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(-120.0));
     let result = Processor::process_with(&bms, Bme);
     assert!(result.is_err());
 }
@@ -561,7 +569,7 @@ fn process_nan_bpm_change_never_enters_event_stream() {
     // the timing track, it must not enter the unified event stream (Event's Eq
     // contract requires f64 fields to contain no NaN).
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     bms.messages.bpm_changes.push(BpmChange {
         position: pos(1, 0, 4),
         value: BpmValue::Absolute(f64::NAN),
@@ -579,8 +587,8 @@ fn process_nan_bpm_change_never_enters_event_stream() {
 #[test]
 fn process_nan_bpm_change_produces_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.gameplay.total = Some(100.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.gameplay.push(BmsHeaderGameplay::Total(100.0));
     bms.messages.bpm_changes.push(BpmChange {
         position: pos(1, 0, 4),
         value: BpmValue::Absolute(f64::NAN),
@@ -599,11 +607,11 @@ fn process_nan_bpm_change_produces_warning() {
 #[test]
 fn process_bgm_events_mapped() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("bgm.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "bgm.wav".to_owned(),
+    });
     bms.messages.bgm_events.push(BgmEvent {
         position: pos(0, 0, 8),
         wav_id: "01".parse().unwrap(),
@@ -630,10 +638,13 @@ fn process_bgm_events_mapped() {
 #[test]
 fn process_metadata_from_headers() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.metadata.title = Some("Test Song".to_owned());
-    bms.metadata.artist = Some("Test Artist".to_owned());
-    bms.metadata.genre = Some("Test Genre".to_owned());
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.metadata
+        .push(BmsHeaderMetadata::Title("Test Song".to_owned()));
+    bms.metadata
+        .push(BmsHeaderMetadata::Artist("Test Artist".to_owned()));
+    bms.metadata
+        .push(BmsHeaderMetadata::Genre("Test Genre".to_owned()));
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
 
@@ -647,11 +658,11 @@ fn process_default_uses_bme_and_maps_both_sides() {
     // process_default uses Bme unconditionally (the #PLAYER header does not
     // affect the mapping). 2P notes report NoteSide::P2.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -688,17 +699,17 @@ fn process_default_uses_bme_and_maps_both_sides() {
 #[test]
 fn process_lnobj_produces_long_note() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "02".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "02".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
     let ln_obj: LnObjIndex = "02".parse().unwrap();
-    bms.gameplay.ln_obj = Some(ln_obj);
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(ln_obj));
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -742,16 +753,18 @@ fn process_lnobj_produces_long_note() {
 #[test]
 fn lnobj_preserves_long_note_channel_events_as_normal() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "02".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("b.wav".to_owned()),
-    );
-    bms.gameplay.ln_obj = Some("02".parse::<LnObjIndex>().unwrap());
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "02".parse().unwrap(),
+        filename: "b.wav".to_owned(),
+    });
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(
+        "02".parse::<LnObjIndex>().unwrap(),
+    ));
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 4),
         player: 1,
@@ -787,9 +800,12 @@ fn lnobj_preserves_long_note_channel_events_as_normal() {
 #[test]
 fn process_bpm_change_reference_resolved() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     let bpm_id: BpmIndex = "01".parse().unwrap();
-    bms.timing.bpm_defs.insert(bpm_id, 200.0);
+    bms.timing.push(BmsHeaderTiming::BpmDef {
+        id: bpm_id,
+        value: 200.0,
+    });
     bms.messages.bpm_changes.push(BpmChange {
         position: pos(1, 0, 8),
         value: BpmValue::Reference(bpm_id),
@@ -808,9 +824,12 @@ fn process_bpm_changes_dedup_preserves_mid_change() {
     // merged, so BPM could not return to 120 after the 1/2 reference change
     // between them.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(60.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(60.0));
     let bpm_id: BpmIndex = "01".parse().unwrap();
-    bms.timing.bpm_defs.insert(bpm_id, 240.0);
+    bms.timing.push(BmsHeaderTiming::BpmDef {
+        id: bpm_id,
+        value: 240.0,
+    });
     // Simulate parser output order: within the measure, ch03 (1/4, 3/4) comes
     // first, then ch08 (1/2).
     bms.messages.bpm_changes.push(BpmChange {
@@ -835,7 +854,7 @@ fn process_bpm_changes_dedup_preserves_mid_change() {
 #[test]
 fn process_bar_lines_generated() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
 
     let chart = Processor::process_with(&bms, Bme).unwrap().value.chart;
 
@@ -853,11 +872,11 @@ fn process_bar_lines_generated() {
 #[test]
 fn process_invisible_note_mapped() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("se.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "se.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -950,18 +969,18 @@ fn lnobj_end_marker_emits_no_bgm() {
     // keysound, and LR2 does not play it either. The RDM-spec behavior of
     // playing the marker WAV as BGM is deliberately not implemented.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     // Register the start WAV and the LNOBJ WAV.
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "FF".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("ln_end.wav".to_owned()),
-    );
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "FF".parse().unwrap(),
+        filename: "ln_end.wav".to_owned(),
+    });
     let ln_obj: LnObjIndex = "FF".parse().unwrap();
-    bms.gameplay.ln_obj = Some(ln_obj);
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(ln_obj));
     // Long-note start (a visible note with WAV 01).
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
@@ -1005,13 +1024,13 @@ fn orphan_lnobj_marker_emits_no_bgm() {
     // When an LNOBJ marker has no preceding note on the same lane, no pair is
     // formed, so no LNOBJ BGM should be emitted.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "FF".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("orphan.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "FF".parse().unwrap(),
+        filename: "orphan.wav".to_owned(),
+    });
     let ln_obj: LnObjIndex = "FF".parse().unwrap();
-    bms.gameplay.ln_obj = Some(ln_obj);
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(ln_obj));
     // An LNOBJ marker with no predecessor on the same (player, lane).
     bms.messages.note_events.push(NoteEvent {
         position: pos(1, 0, 8),
@@ -1037,15 +1056,15 @@ fn duplicate_same_position_note_keeps_last_definition() {
     // beatoraja (jbms-parser) warns and keeps only the later definition when
     // two visible notes land on the same position.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("first.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "02".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("second.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "first.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "02".parse().unwrap(),
+        filename: "second.wav".to_owned(),
+    });
     for wav in ["01", "02"] {
         bms.messages.note_events.push(NoteEvent {
             position: pos(1, 0, 8),
@@ -1088,11 +1107,11 @@ fn duplicate_same_position_note_keeps_last_definition() {
 fn mine_on_occupied_note_position_is_dropped() {
     // A mine never overwrites an occupied slot (matching beatoraja).
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(1, 0, 8),
         player: 1,
@@ -1127,11 +1146,11 @@ fn note_on_mine_position_replaces_mine() {
     // A note placed after a mine on the same position wins; the mine is
     // dropped with a warning (matching beatoraja's channel order).
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.mine_events.push(MineEvent {
         position: pos(1, 0, 8),
         player: 1,
@@ -1167,11 +1186,11 @@ fn note_on_mine_position_replaces_mine() {
 #[test]
 fn mine_inside_long_note_range_is_dropped() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     // Long note on lane 1 across measure 0 (ch51): start at 0/8, end at 8/8.
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 8),
@@ -1209,11 +1228,11 @@ fn mine_on_unterminated_long_note_start_is_dropped() {
     // is removed at the end of the song, so a mine sharing its position is
     // dropped.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -1242,15 +1261,15 @@ fn note_on_long_note_start_with_other_wav_moves_to_bgm() {
     // beatoraja moves a covered note whose WAV differs from the long-note
     // start WAV to the BGM lane (keysound layering on the LN start).
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("start.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "02".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("layer.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "start.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "02".parse().unwrap(),
+        filename: "layer.wav".to_owned(),
+    });
     // Long note on lane 1 (ch51): start at 0/8, end at 4/8.
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 8),
@@ -1299,11 +1318,11 @@ fn note_on_long_note_start_with_same_wav_is_dropped() {
     // A note whose WAV equals the long-note start WAV is redundant (beatoraja
     // replaces it without moving it to BGM).
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("start.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "start.wav".to_owned(),
+    });
     bms.messages.long_note_events.push(LongNoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -1348,21 +1367,21 @@ fn lnobj_end_position_note_moves_to_bgm() {
     // long-note range [start, end]; beatoraja moves it to the BGM lane so its
     // keysound keeps playing. The marker itself emits nothing.
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("kick.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "02".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("other.wav".to_owned()),
-    );
-    bms.audio.wav_sources.insert(
-        "FF".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("ln_end.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "kick.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "02".parse().unwrap(),
+        filename: "other.wav".to_owned(),
+    });
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "FF".parse().unwrap(),
+        filename: "ln_end.wav".to_owned(),
+    });
     let ln_obj: LnObjIndex = "FF".parse().unwrap();
-    bms.gameplay.ln_obj = Some(ln_obj);
+    bms.gameplay.push(BmsHeaderGameplay::LnObj(ln_obj));
     // Long-note start (WAV 01) and the LNOBJ end marker (WAV FF) on lane 1.
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
@@ -1432,7 +1451,7 @@ fn count_mines<T: NoteExt, C: CustomEvent>(chart: &bmsrs_chart::Chart<T, C>) -> 
 #[test]
 fn dedup_adjacent_same_bpm() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(120.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(120.0));
     bms.messages.bpm_changes.push(BpmChange {
         position: pos(0, 0, 1),
         value: BpmValue::Absolute(120.0),
@@ -1520,11 +1539,18 @@ fn kaleid_sidecar_collects_declarations_and_objects() {
         .kaleid
         .expect("dialect chart should have a sidecar");
 
-    assert_eq!(
-        kaleid.declarations.loading_file.as_deref(),
-        Some("load.png")
+    assert!(
+        kaleid
+            .declarations
+            .iter()
+            .any(|h| matches!(h, BmsHeaderKaleid::LoadingFile(f) if f == "load.png"))
     );
-    assert_eq!(kaleid.declarations.bga_overflow, Some(BgaOverflow::Up));
+    assert!(
+        kaleid
+            .declarations
+            .iter()
+            .any(|h| matches!(h, BmsHeaderKaleid::BgaOverflow(BgaOverflow::Up)))
+    );
     assert_eq!(kaleid.objects.len(), 5);
 
     let potion = kaleid.objects.iter().find_map(|object| match object.kind {
@@ -1579,7 +1605,7 @@ fn ordinary_chart_has_no_kaleid_sidecar() {
 
 #[test]
 fn kaleid_declarations_and_objects_survive_writer_roundtrip() {
-    use bmsrs_bms_writer::Writer;
+    use bmsrs_bms_model::writer::Writer;
 
     let bms = parse_text("#WAV01 a.wav\n#LOADINGFILE load.png\n#001F1:0A\n#001ST:01\n");
     let written = Writer::write(&bms);
@@ -1606,14 +1632,14 @@ fn kaleid_option_words_alone_stay_out_of_the_kaleid_sidecar() {
         .value;
     assert!(processed.kaleid.is_none());
     assert_eq!(
-        bms.gameplay.option[0].words(),
+        bms.gameplay().option()[0].words(),
         &[BmsOptionWord::Constant, BmsOptionWord::Forecast]
     );
 }
 
 #[test]
 fn kaleid_conditional_branches_stay_out_of_the_chart() {
-    use bmsrs_bms_writer::Writer;
+    use bmsrs_bms_model::writer::Writer;
 
     let text = "#WAV01 a.wav\n#WAV02 b.wav\n#WAV03 c.wav\n#WAV04 d.wav\n#00111:01\n#CONDITIONAL 65.5\n#WHEN MISS>=100\n#00211:02\n#ELSEWHEN GAUGE<30\n#00311:03\n#DEFAULT\n#00411:04\n#ENDCONDITIONAL\n#00511:05\n";
     let bms = parse_text(text);
@@ -1670,12 +1696,12 @@ fn bmd_synth_uses_a_reserved_uri_and_reaches_the_sidecar() {
         ..Bms::default()
     };
     let id = "01".parse::<WavIndex>().expect("valid wav index");
-    bms.audio.wav_sources.insert(
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
         id,
-        bmsrs_bms_model::WavSource::Synth(
-            SynthParams::parse("P0 N60 V100 G48").expect("synth params"),
-        ),
-    );
+        filename: SynthParams::parse("P0 N60 V100 G48")
+            .expect("synth params")
+            .to_string(),
+    });
 
     let processed = Processor::process_with(&bms, Bme)
         .expect("process should succeed")
@@ -1693,6 +1719,6 @@ fn bmd_synth_uses_a_reserved_uri_and_reaches_the_sidecar() {
             .to_string_lossy(),
         "bmd:01"
     );
-    let written = bmsrs_bms_writer::Writer::write(&bms);
+    let written = bmsrs_bms_model::writer::Writer::write(&bms);
     assert!(written.contains("#WAV01 P0 N60 V100 G48"), "{written}");
 }

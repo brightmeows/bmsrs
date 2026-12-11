@@ -1,4 +1,4 @@
-//! `KaleidBeat` declaration fields.
+//! `KaleidBeat` declaration header storage and queries.
 //!
 //! Every field in this module is a `KaleidBeat` extension: none of these
 //! commands are defined by the BMS specification or beatoraja. The model keeps
@@ -6,98 +6,140 @@
 
 use bmsrs_bms_values::{BgaOverflow, BmsHeaderKaleid, SongSoundMode};
 
-/// `KaleidBeat` chart-local declarations.
+/// Borrowed view over the stored `KaleidBeat` declaration headers.
 ///
-/// All fields use last-wins semantics. The structure is empty for a chart that
-/// does not use the dialect.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Kaleid {
-    /// Loading-screen image (`#LOADINGFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub loading_file: Option<String>,
-    /// READY-screen image (`#READYFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub ready_file: Option<String>,
-    /// BGA overflow mode (`#BGAOVERFLOW`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub bga_overflow: Option<BgaOverflow>,
-    /// Differential-patch target hash (`#TARGETHASH`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub target_hash: Option<String>,
-    /// `SoundFont` used by `BMD` synthesis (`#SOUNDFONT`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub sound_font: Option<String>,
-    /// Song-select confirm sound (`#DECIDEFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub decide_file: Option<String>,
-    /// Hard-gauge close sound (`#PLAYSTOPFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub play_stop_file: Option<String>,
-    /// Generic result-screen sound (`#RESULTFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub result_file: Option<String>,
-    /// Result sound played on clear (`#RESULTCLEARFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub result_clear_file: Option<String>,
-    /// Result sound played on failure (`#RESULTFAILFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub result_fail_file: Option<String>,
-    /// Result sound played only on the first play (`#RESULTFIRSTFILE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub result_first_file: Option<String>,
-    /// Song-sound playback mode (`#SONGSOUNDMODE`).
-    ///
-    /// `KaleidBeat` extension: not defined by the BMS specification or
-    /// beatoraja.
-    pub song_sound_mode: Option<SongSoundMode>,
+/// Every accessor returns a `KaleidBeat` extension value: none of these
+/// commands are defined by the BMS specification or beatoraja.
+#[derive(Debug, Clone, Copy)]
+pub struct Kaleid<'a> {
+    /// Header commands in source order.
+    pub headers: &'a [BmsHeaderKaleid],
 }
 
-impl Kaleid {
-    /// Apply one `KaleidBeat` declaration header.
-    pub fn apply(&mut self, header: &BmsHeaderKaleid) {
-        match header {
-            BmsHeaderKaleid::LoadingFile(value) => self.loading_file = Some(value.clone()),
-            BmsHeaderKaleid::ReadyFile(value) => self.ready_file = Some(value.clone()),
-            BmsHeaderKaleid::BgaOverflow(value) => self.bga_overflow = Some(*value),
-            BmsHeaderKaleid::TargetHash(value) => self.target_hash = Some(value.clone()),
-            BmsHeaderKaleid::SoundFont(value) => self.sound_font = Some(value.clone()),
-            BmsHeaderKaleid::DecideFile(value) => self.decide_file = Some(value.clone()),
-            BmsHeaderKaleid::PlayStopFile(value) => self.play_stop_file = Some(value.clone()),
-            BmsHeaderKaleid::ResultFile(value) => self.result_file = Some(value.clone()),
-            BmsHeaderKaleid::ResultClearFile(value) => self.result_clear_file = Some(value.clone()),
-            BmsHeaderKaleid::ResultFailFile(value) => self.result_fail_file = Some(value.clone()),
-            BmsHeaderKaleid::ResultFirstFile(value) => {
-                self.result_first_file = Some(value.clone());
-            }
-            BmsHeaderKaleid::SongSoundMode(value) => self.song_sound_mode = Some(*value),
-        }
+impl<'a> Kaleid<'a> {
+    /// Return the payload of the last header matching `f`.
+    /// Return the payload of the last header matching `f`.
+    fn last<T>(&self, f: impl Fn(&BmsHeaderKaleid) -> Option<T>) -> Option<T> {
+        self.headers.iter().rev().find_map(f)
+    }
+
+    /// Return the string payload of the last header matching `f`.
+    /// Return the string payload of the last header matching `f`.
+    fn last_str(&self, f: impl Fn(&'a BmsHeaderKaleid) -> Option<&'a str>) -> Option<&'a str> {
+        self.headers.iter().rev().find_map(f)
+    }
+
+    /// Loading-screen image (`#LOADINGFILE`).
+    #[must_use]
+    pub fn loading_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::LoadingFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// READY-screen image (`#READYFILE`).
+    #[must_use]
+    pub fn ready_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::ReadyFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// BGA overflow mode (`#BGAOVERFLOW`).
+    #[must_use]
+    pub fn bga_overflow(&self) -> Option<BgaOverflow> {
+        self.last(|h| match h {
+            BmsHeaderKaleid::BgaOverflow(value) => Some(*value),
+            _ => None,
+        })
+    }
+
+    /// Differential-patch target hash (`#TARGETHASH`).
+    #[must_use]
+    pub fn target_hash(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::TargetHash(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// `SoundFont` used by `BMD` synthesis (`#SOUNDFONT`).
+    #[must_use]
+    pub fn sound_font(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::SoundFont(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Song-select confirm sound (`#DECIDEFILE`).
+    #[must_use]
+    pub fn decide_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::DecideFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Hard-gauge close sound (`#PLAYSTOPFILE`).
+    #[must_use]
+    pub fn play_stop_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::PlayStopFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Generic result-screen sound (`#RESULTFILE`).
+    #[must_use]
+    pub fn result_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::ResultFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Result sound played on clear (`#RESULTCLEARFILE`).
+    #[must_use]
+    pub fn result_clear_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::ResultClearFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Result sound played on failure (`#RESULTFAILFILE`).
+    #[must_use]
+    pub fn result_fail_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::ResultFailFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Result sound played only on the first play (`#RESULTFIRSTFILE`).
+    #[must_use]
+    pub fn result_first_file(&self) -> Option<&str> {
+        self.last_str(|h| match h {
+            BmsHeaderKaleid::ResultFirstFile(value) => Some(value.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Song-sound playback mode (`#SONGSOUNDMODE`).
+    #[must_use]
+    pub fn song_sound_mode(&self) -> Option<SongSoundMode> {
+        self.last(|h| match h {
+            BmsHeaderKaleid::SongSoundMode(value) => Some(*value),
+            _ => None,
+        })
     }
 
     /// Return whether every declaration is absent.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self == &Self::default()
+    pub const fn is_empty(&self) -> bool {
+        self.headers.is_empty()
     }
 }

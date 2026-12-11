@@ -82,15 +82,12 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "bmsrs"
 version = "0.0.5"
 dependencies = [
- "bmsrs-bms-analysis",
  "bmsrs-bms-model",
  "bmsrs-bms-parser",
  "bmsrs-bms-processor",
  "bmsrs-bms-syntax",
  "bmsrs-bms-values",
- "bmsrs-bms-writer",
- "bmsrs-bmson-model",
- "bmsrs-bmson-processor",
+ "bmsrs-bmson",
  "bmsrs-chart",
  "bmsrs-pipeline",
  "bmsrs-player",
@@ -101,20 +98,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmsrs-bms-analysis"
-version = "0.0.5"
-dependencies = [
- "bmsrs-bms-syntax",
- "bmsrs-bms-values",
- "bmsrs-pipeline",
-]
-
-[[package]]
 name = "bmsrs-bms-model"
 version = "0.0.5"
 dependencies = [
+ "bmsrs-bms-parser",
+ "bmsrs-bms-syntax",
  "bmsrs-bms-values",
  "bmsrs-pipeline",
+ "proptest",
  "thiserror",
 ]
 
@@ -137,7 +128,6 @@ dependencies = [
  "bmsrs-bms-parser",
  "bmsrs-bms-syntax",
  "bmsrs-bms-values",
- "bmsrs-bms-writer",
  "bmsrs-chart",
  "bmsrs-pipeline",
  "bmsrs-player",
@@ -176,35 +166,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmsrs-bms-writer"
+name = "bmsrs-bmson"
 version = "0.0.5"
 dependencies = [
- "bmsrs-bms-model",
- "bmsrs-bms-parser",
  "bmsrs-bms-syntax",
- "bmsrs-bms-values",
- "proptest",
-]
-
-[[package]]
-name = "bmsrs-bmson-model"
-version = "0.0.5"
-dependencies = [
- "derive_more",
+ "bmsrs-chart",
+ "bmsrs-pipeline",
  "serde",
  "serde_json",
  "serde_with",
- "thiserror",
-]
-
-[[package]]
-name = "bmsrs-bmson-processor"
-version = "0.0.5"
-dependencies = [
- "bmsrs-bmson-model",
- "bmsrs-chart",
- "bmsrs-pipeline",
- "serde_json",
  "thiserror",
 ]
 

@@ -37,7 +37,6 @@ pub mod bms {
     // points and facade-owned types.
     use crate::raw::bms::{model, parser, processor, syntax, writer};
     use crate::raw::source;
-    use parser::{Diagnostic as ParseDiagnostic, DiagnosticKind as ParseDiagnosticKind};
 
     pub use bmsrs_pipeline::{Diagnostic, DiagnosticCode, Outcome, Severity, SourceSpan};
     pub use model::Bms;
@@ -105,7 +104,7 @@ pub mod bms {
         let parse_options = with_input_format(source.format(), &syntax::SyntaxOptions::default())?;
         let document = source.into_document()?;
         from_document(&document, &parse_options, &mut syntax::FirstBranch)
-            .map(|(bms, diagnostics)| Outcome::new(bms, flat_diagnostics(diagnostics)))
+            .map(|(bms, diagnostics)| Outcome::new(bms, diagnostics))
     }
 
     /// Parse BMS input with explicit options and a control-flow generator.
@@ -134,7 +133,7 @@ pub mod bms {
         let parse_options = with_input_format(source.format(), options)?;
         let document = source.into_document()?;
         from_document(&document, &parse_options, rng)
-            .map(|(bms, diagnostics)| Outcome::new(bms, flat_diagnostics(diagnostics)))
+            .map(|(bms, diagnostics)| Outcome::new(bms, diagnostics))
     }
 
     /// Parse BMS input, returning the recorded branch decisions alongside.
@@ -158,7 +157,7 @@ pub mod bms {
         let document = source.into_document()?;
         let (bms, diagnostics, selection) =
             parse_document_selected(&document, &parse_options, rng)?;
-        Ok((Outcome::new(bms, flat_diagnostics(diagnostics)), selection))
+        Ok((Outcome::new(bms, diagnostics), selection))
     }
 
     /// Parse BMS input by replaying a recorded [`BranchSelection`], under the
@@ -190,12 +189,16 @@ pub mod bms {
         let text = document.try_to_text().map_err(ParseError::Decode)?;
         let parse = syntax::SourceFile::parse_with(&text, &parse_options);
         let file = parse.source_file();
-        let mut diagnostics = syntax_diagnostics(&parse, &file);
+        let mut diagnostics: Vec<syntax::Diagnostic> = parse.errors().to_vec();
         let parsed = parser::BmsParser::parse_from_selection_with(&file, selection, &parse_options)
             .map_err(ParseError::from)?;
         diagnostics.extend(parsed.warnings);
-        diagnostics.sort_by_key(|diagnostic| (diagnostic.line, diagnostic.range.start()));
-        Ok(Outcome::new(parsed.bms, flat_diagnostics(diagnostics)))
+        diagnostics.sort_by_key(|diagnostic| diagnostic.range().start());
+        let flat = diagnostics
+            .into_iter()
+            .map(|diagnostic| flatten_diagnostic(diagnostic, &file))
+            .collect();
+        Ok(Outcome::new(parsed.bms, flat))
     }
 
     /// Convert `Bms` to a format-agnostic chart with the default layout.
@@ -234,7 +237,7 @@ pub mod bms {
         document: &source::Document,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<(model::Bms, Vec<ParseDiagnostic>), ParseError> {
+    ) -> Result<(model::Bms, Vec<Diagnostic>), ParseError> {
         let (bms, diagnostics, _selection) = parse_document_selected(document, options, rng)?;
         Ok((bms, diagnostics))
     }
@@ -244,58 +247,50 @@ pub mod bms {
         document: &source::Document,
         options: &syntax::SyntaxOptions,
         rng: &mut impl syntax::ControlFlowRng,
-    ) -> Result<(model::Bms, Vec<ParseDiagnostic>, syntax::BranchSelection), ParseError> {
+    ) -> Result<(model::Bms, Vec<Diagnostic>, syntax::BranchSelection), ParseError> {
         let text = document.try_to_text().map_err(ParseError::Decode)?;
         let parse = syntax::SourceFile::parse_with(&text, options);
         let file = parse.source_file();
         let all_tokens = parser::BmsParser::tokenize_lines_with(&file, options);
-        let mut diagnostics = syntax_diagnostics(&parse, &file);
+        let mut diagnostics: Vec<syntax::Diagnostic> = parse.errors().to_vec();
         diagnostics.extend(token_diagnostics(&all_tokens));
         let parsed = parser::BmsParser::parse_with(&file, options, rng);
-        diagnostics.sort_by_key(|diagnostic| (diagnostic.line, diagnostic.range.start()));
-        Ok((parsed.bms, diagnostics, parsed.selection))
-    }
-
-    /// Map CST diagnostics to facade diagnostics.
-    fn syntax_diagnostics(
-        parse: &syntax::SyntaxParse,
-        file: &syntax::SourceFile,
-    ) -> Vec<ParseDiagnostic> {
-        parse
-            .errors()
-            .iter()
-            .map(|error| ParseDiagnostic {
-                line: file
-                    .line_number_at(error.range().start())
-                    .unwrap_or(std::num::NonZeroUsize::MIN),
-                range: error.range(),
-                severity: error.severity(),
-                kind: ParseDiagnosticKind::Cst {
-                    message: error.message().to_owned(),
-                    code: error.code(),
-                },
-            })
-            .collect()
+        // parsed.warnings repeats the selected-branch token errors already
+        // collected above from every line, so it is not extended here; the
+        // unselected-branch coverage comes from token_diagnostics(all_tokens).
+        diagnostics.sort_by_key(|diagnostic| diagnostic.range().start());
+        let flat = diagnostics
+            .into_iter()
+            .map(|diagnostic| flatten_diagnostic(diagnostic, &file))
+            .collect();
+        Ok((parsed.bms, flat, parsed.selection))
     }
 
     /// Map single-line token errors to facade diagnostics.
-    fn token_diagnostics(tokens: &[parser::LineToken]) -> Vec<ParseDiagnostic> {
+    fn token_diagnostics(tokens: &[parser::LineToken]) -> Vec<syntax::Diagnostic> {
         tokens
             .iter()
             .filter_map(|line| {
-                line.token.as_ref().err().map(|error| ParseDiagnostic {
-                    line: line.line,
-                    range: line.range,
-                    severity: bmsrs_pipeline::Severity::Error,
-                    kind: ParseDiagnosticKind::Tokenize(error.clone()),
+                line.token.as_ref().err().map(|error| {
+                    syntax::Diagnostic::new(
+                        line.range,
+                        bmsrs_pipeline::Severity::Error,
+                        error.to_string(),
+                        DiagnosticCode::Tokenize,
+                    )
                 })
             })
             .collect()
     }
 
-    /// Convert typed parser diagnostics to the facade's flat diagnostic.
-    fn flat_diagnostics(diagnostics: Vec<ParseDiagnostic>) -> Vec<Diagnostic> {
-        diagnostics.into_iter().map(Diagnostic::from).collect()
+    /// Flatten one raw diagnostic into the facade shape, deriving the
+    /// one-based line from the CST.
+    fn flatten_diagnostic(diagnostic: syntax::Diagnostic, file: &syntax::SourceFile) -> Diagnostic {
+        let line = file
+            .line_number_at(diagnostic.range().start())
+            .and_then(|line| u32::try_from(line.get()).ok())
+            .unwrap_or(1);
+        Diagnostic::from(diagnostic).with_line(line)
     }
 
     /// Apply the input's source format on top of the caller's options.
@@ -506,11 +501,6 @@ pub mod raw {
             pub use bmsrs_bms_parser::*;
         }
 
-        /// BMS analysis layer: diagnostics, symbol index, and editor data.
-        pub mod analysis {
-            pub use bmsrs_bms_analysis::*;
-        }
-
         /// BMS processor.
         pub mod processor {
             pub use bmsrs_bms_processor::*;
@@ -518,21 +508,21 @@ pub mod raw {
 
         /// BMS writer.
         pub mod writer {
-            pub use bmsrs_bms_writer::*;
+            pub use bmsrs_bms_model::writer::*;
         }
     }
 
-    /// The BMSON pipeline crates, one module per crate under `bmson/`.
+    /// The BMSON pipeline modules of the merged `bmsrs-bmson` crate.
     #[cfg(feature = "bmson")]
     pub mod bmson {
         /// BMSON model.
         pub mod model {
-            pub use bmsrs_bmson_model::*;
+            pub use bmsrs_bmson::model::*;
         }
 
         /// BMSON processor.
         pub mod processor {
-            pub use bmsrs_bmson_processor::*;
+            pub use bmsrs_bmson::processor::*;
         }
     }
 }

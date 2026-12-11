@@ -20,7 +20,7 @@ use bmsrs_source::{Document, SourceEncoding};
 /// use bmsrs::pipeline::SourceFormat;
 ///
 /// let parsed = parse(Input::text("#TITLE A\n", SourceFormat::Bms)).expect("valid BMS");
-/// assert_eq!(parsed.value.metadata.title.as_deref(), Some("A"));
+/// assert_eq!(parsed.value.metadata().title(), Some("A"));
 /// ```
 #[derive(Debug, Clone)]
 pub struct Input<'a> {

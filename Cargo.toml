@@ -3,15 +3,12 @@ resolver = "3"
 members = [
     "common/source",
     "bms/syntax",
-    "bms/analysis",
     "bms/model",
     "bms/values",
     "bms/values-derive",
     "bms/parser",
     "bms/processor",
-    "bms/writer",
-    "bmson/model",
-    "bmson/processor",
+    "bmson",
     "common/chart",
     "common/player",
     "common/pipeline",
@@ -22,7 +19,7 @@ members = [
 default-members = [
     ".",
     "bms/*",
-    "bmson/*",
+    "bmson",
     "common/*",
 ]
 
@@ -43,22 +40,19 @@ readme.workspace = true
 
 [features]
 default = ["bmson"]
-bmson = ["dep:bmsrs-bmson-model", "dep:bmsrs-bmson-processor"]
+bmson = ["dep:bmsrs-bmson"]
 
 [lints]
 workspace = true
 
 [dependencies]
-bmsrs-bms-writer.workspace = true
 bmsrs-source.workspace = true
 bmsrs-bms-syntax.workspace = true
-bmsrs-bms-analysis.workspace = true
 bmsrs-bms-model.workspace = true
 bmsrs-bms-parser.workspace = true
 bmsrs-bms-values.workspace = true
 bmsrs-bms-processor.workspace = true
-bmsrs-bmson-model = { workspace = true, optional = true }
-bmsrs-bmson-processor = { workspace = true, optional = true }
+bmsrs-bmson = { workspace = true, optional = true }
 bmsrs-chart.workspace = true
 bmsrs-player.workspace = true
 bmsrs-pipeline.workspace = true
@@ -89,7 +83,6 @@ syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
 serde_json = "1"
-rand = { version = "0.10", default-features = false, features = ["std", "std_rng"] }
 derive_more = { version = "2", default-features = false, features = ["from", "display", "deref"] }
 serde_with = "3"
 encoding_rs = "0.8"
@@ -100,18 +93,15 @@ criterion = "0.8"
 rowan = "0.17"
 
 # Local (path)
-bmsrs-bmson-model = { version = "0.0.5", path = "bmson/model" }
+bmsrs-bmson = { version = "0.0.5", path = "bmson" }
 bmsrs-source = { version = "0.0.5", path = "common/source" }
 bmsrs-bms-syntax = { version = "0.0.5", path = "bms/syntax" }
-bmsrs-bms-analysis = { version = "0.0.5", path = "bms/analysis" }
 bmsrs-bms-model = { version = "0.0.5", path = "bms/model" }
 bmsrs-bms-parser = { version = "0.0.5", path = "bms/parser" }
 bmsrs-bms-values = { version = "0.0.5", path = "bms/values" }
 bmsrs-bms-values-derive = { version = "0.0.5", path = "bms/values-derive" }
 bmsrs-chart = { version = "0.0.5", path = "common/chart" }
-bmsrs-bmson-processor = { version = "0.0.5", path = "bmson/processor" }
 bmsrs-bms-processor = { version = "0.0.5", path = "bms/processor" }
-bmsrs-bms-writer = { version = "0.0.5", path = "bms/writer" }
 bmsrs-player = { version = "0.0.5", path = "common/player" }
 bmsrs-pipeline = { version = "0.0.5", path = "common/pipeline" }
 

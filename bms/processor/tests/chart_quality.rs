@@ -6,7 +6,7 @@ use helper::pos;
 use bmsrs_bms_model::{BgmEvent, Bms, KeyType, MineEvent, NoteEvent};
 use bmsrs_bms_processor::layout::Bme;
 use bmsrs_bms_processor::{ProcessWarningKind, Processor};
-use bmsrs_bms_values::PlayerMode;
+use bmsrs_bms_values::{BmsHeaderGameplay, BmsHeaderResDefAudio, BmsHeaderTiming, PlayerMode};
 
 #[expect(
     clippy::unwrap_used,
@@ -14,11 +14,11 @@ use bmsrs_bms_values::PlayerMode;
 )]
 fn chart_with_first_side_note() -> Bms {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(60.0);
-    bms.audio.wav_sources.insert(
-        "01".parse().unwrap(),
-        bmsrs_bms_model::WavSource::File("a.wav".to_owned()),
-    );
+    bms.timing.push(BmsHeaderTiming::Bpm(60.0));
+    bms.audio.push(BmsHeaderResDefAudio::Wav {
+        id: "01".parse().unwrap(),
+        filename: "a.wav".to_owned(),
+    });
     bms.messages.note_events.push(NoteEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -44,7 +44,7 @@ fn missing_total_produces_warning_without_span() {
 #[test]
 fn insufficient_total_produces_warning() {
     let mut bms = chart_with_first_side_note();
-    bms.gameplay.total = Some(50.0);
+    bms.gameplay.push(BmsHeaderGameplay::Total(50.0));
     let warnings = Processor::process_with(&bms, Bme).unwrap().diagnostics;
     assert!(warnings.iter().any(|warning| matches!(
         warning.kind,
@@ -55,7 +55,7 @@ fn insufficient_total_produces_warning() {
 #[test]
 fn healthy_total_produces_no_total_warning() {
     let mut bms = chart_with_first_side_note();
-    bms.gameplay.total = Some(100.0);
+    bms.gameplay.push(BmsHeaderGameplay::Total(100.0));
     let warnings = Processor::process_with(&bms, Bme).unwrap().diagnostics;
     assert!(
         !warnings
@@ -107,7 +107,7 @@ fn tail_padding_under_30s_produces_no_warning() {
 #[test]
 fn mine_only_chart_produces_no_tail_warning() {
     let mut bms = Bms::default();
-    bms.timing.bpm = Some(60.0);
+    bms.timing.push(BmsHeaderTiming::Bpm(60.0));
     bms.messages.mine_events.push(MineEvent {
         position: pos(0, 0, 8),
         player: 1,
@@ -125,7 +125,8 @@ fn mine_only_chart_produces_no_tail_warning() {
 #[test]
 fn single_player_with_second_side_notes_produces_warning() {
     let mut bms = chart_with_first_side_note();
-    bms.gameplay.player = Some(PlayerMode::Single);
+    bms.gameplay
+        .push(BmsHeaderGameplay::Player(PlayerMode::Single));
     bms.messages.note_events.push(NoteEvent {
         position: pos(1, 0, 8),
         player: 2,
@@ -146,7 +147,8 @@ fn single_player_with_second_side_notes_produces_warning() {
 #[test]
 fn couple_player_without_second_side_notes_produces_warning() {
     let mut bms = chart_with_first_side_note();
-    bms.gameplay.player = Some(PlayerMode::Couple);
+    bms.gameplay
+        .push(BmsHeaderGameplay::Player(PlayerMode::Couple));
     let warnings = Processor::process_with(&bms, Bme).unwrap().diagnostics;
     assert!(warnings.iter().any(|warning| matches!(
         warning.kind,
@@ -160,7 +162,8 @@ fn couple_player_without_second_side_notes_produces_warning() {
 #[test]
 fn player_declaration_matching_notes_produces_no_mismatch_warning() {
     let mut bms = chart_with_first_side_note();
-    bms.gameplay.player = Some(PlayerMode::Single);
+    bms.gameplay
+        .push(BmsHeaderGameplay::Player(PlayerMode::Single));
     let warnings = Processor::process_with(&bms, Bme).unwrap().diagnostics;
     assert!(!warnings.iter().any(|warning| matches!(
         warning.kind,

@@ -19,6 +19,7 @@ impl BmsConverter<'_> {
     /// tick, so deduplicating before sorting would merge equal-value changes that
     /// are adjacent in the vector but not adjacent in time.
     pub fn build_bpm_changes(&mut self) -> Vec<BpmChange> {
+        let bpm_defs = self.bms.timing().bpm_defs();
         let mut changes: Vec<BpmChange> = self
             .bms
             .messages
@@ -30,7 +31,7 @@ impl BmsConverter<'_> {
                     bc.position.measure(),
                     &[RawChannel::BpmChange, RawChannel::ExtendedBpm],
                 );
-                let bpm = self.resolve_bpm(bc.value, tick, span);
+                let bpm = self.resolve_bpm(&bpm_defs, bc.value, tick, span);
                 if BpmChange::is_valid(bpm) {
                     Some(BpmChange { tick, bpm })
                 } else {
@@ -55,6 +56,7 @@ impl BmsConverter<'_> {
     /// for references.
     fn resolve_bpm(
         &mut self,
+        bpm_defs: &BTreeMap<bmsrs_bms_values::BpmIndex, f64>,
         value: BpmValue,
         tick: u64,
         span: Option<bmsrs_pipeline::SourceSpan>,
@@ -62,7 +64,7 @@ impl BmsConverter<'_> {
         match value {
             BpmValue::Absolute(bpm) => bpm,
             BpmValue::Reference(id) => {
-                if let Some(bpm) = self.bms.timing.bpm_defs.get(&id).copied() {
+                if let Some(bpm) = bpm_defs.get(&id).copied() {
                     bpm
                 } else {
                     self.warnings.push(ProcessWarning::new(
@@ -82,6 +84,7 @@ impl BmsConverter<'_> {
     /// parse layer; beatoraja instead plays the absolute value, a deliberate
     /// difference here.
     pub fn build_stops_from_defs(&mut self, bpm_lookup: &BpmLookup<'_>) -> Vec<StopEvent> {
+        let stop_defs = self.bms.timing().stop_defs();
         self.bms
             .messages
             .stop_events
@@ -89,7 +92,7 @@ impl BmsConverter<'_> {
             .filter_map(|se| {
                 let tick = self.table.position_to_tick(se.position);
                 let span = self.message_span(se.position.measure(), &[RawChannel::Stop]);
-                if let Some(&raw) = self.bms.timing.stop_defs.get(&se.stop_id) {
+                if let Some(&raw) = stop_defs.get(&se.stop_id) {
                     // The raw value counts 1/192 notes; the pause length in
                     // seconds depends on the BPM in effect at the stop tick.
                     let secs = (raw / 192.0 * 4.0) * 60.0 / bpm_lookup.bpm_at_tick(tick).abs();
@@ -180,8 +183,9 @@ impl BmsConverter<'_> {
 
     /// Build SCROLL change events.
     pub fn collect_scroll_events(&mut self) {
+        let scroll_defs = self.bms.timing().scroll_defs();
         for se in &self.bms.messages.scroll_events {
-            if let Some(&rate) = self.bms.timing.scroll_defs.get(&se.scroll_id) {
+            if let Some(&rate) = scroll_defs.get(&se.scroll_id) {
                 self.events.push(Event::scroll(
                     self.table.position_to_tick(se.position),
                     rate,
@@ -192,8 +196,9 @@ impl BmsConverter<'_> {
 
     /// Build SPEED (visual note spacing) keyframe events.
     pub fn collect_speed_events(&mut self) {
+        let speed_defs = self.bms.timing().speed_defs();
         for se in &self.bms.messages.speed_events {
-            if let Some(&rate) = self.bms.timing.speed_defs.get(&se.speed_id) {
+            if let Some(&rate) = speed_defs.get(&se.speed_id) {
                 self.events
                     .push(Event::speed(self.table.position_to_tick(se.position), rate));
             }
