@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-processor-v0.0.5...bmsrs-bms-processor-v0.0.6) - 2026-12-11
+
+### Bug Fixes
+
+- *(model)* [**breaking**] keep header write order and give #STP one store (migration: canonical BMS output keeps each header domain in
+stored source order instead of sorted order; writers relying on the
+sorted intermediate form from this branch should re-derive it.)
+
+### Documentation
+
+- sync the crate matrix and layer rules with the slim-down workspace
+
+### Refactoring
+
+- *(model)* [**breaking**] merge the writer crate into bmsrs-bms-model (migration: the bmsrs-bms-writer crate is gone from the registry
+surface; import Writer from bmsrs-bms-model::writer (the facade path)
+- *(model)* [**breaking**] store header commands as per-domain enum lists (migration: Bms domain fields become Vec<enum> lists; consumers
+switch field reads to the view accessors (bms.gameplay().total()),
+normalize-pending apply() and the writer's reconstruction are gone,
+BmsKaleid.declarations carries Vec<BmsHeaderKaleid>, and canonical
+output preserves repeated headers and sorts domains by formatted
+command.)
+- *(bms-processor)* [**breaking**] drop the gameplay and audio projection sidecars (migration: Processed loses its gameplay and audio fields, and the
+BmsGameplay and BmsAudio types are removed; read bms.gameplay and bms.audio
+instead.)
 ## [0.0.4](https://github.com/brightmeows/bmsrs/compare/bmsrs-bms-processor-v0.0.3...bmsrs-bms-processor-v0.0.4) - 2026-11-30
 
 ### Bug Fixes
