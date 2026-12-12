@@ -95,7 +95,7 @@ feature is missing by accident.
 | Item | Status | Reassess when |
 |------|--------|---------------|
 | `#CDDA` / `#MIDIFILE` | only stored in the audio header list; no playback abstraction | a player needs CD or MIDI sources |
-| `KaleidBeat` dialect support | removed: zero public chart adoption, and the format manual ships only inside the player's release archive; dialect headers and channels now fall through to `Fallback` / `Unknown` and roundtrip untouched | a public chart actually uses the dialect, or the manual ships as a website |
+| `KaleidBeat` dialect support | removed: zero public chart adoption, and the format manual ships only inside the player's release archive. Space-form dialect headers land in `Fallback` and dialect channels in `Unknown`, then follow the same canonical write rules as any chart: same-position branch rows merge exactly like ordinary note rows, and valueless commands lose the writer's trailing space. Colon-form dialect headers (`#CMD:value`) hit the pre-existing unrecognized-command path and are dropped, same as any unknown `#FOO:bar` line | a public chart actually uses the dialect, or the manual ships as a website |
 | BGM layering | BGM events stay separate; only judgeable notes merge `NoteAudio`; beatoraja (`bgnotes`) and bmz-player (`bgm_events`) keep them separate as well | a real chart needs BGM layers merged |
 | Warning precision | line-level `SourceSpan`; the exact note or cell is not stored; jbms-parser logs are line-based and bmz-player warnings carry keys but no cells | an editor needs cell-level warning highlighting |
 

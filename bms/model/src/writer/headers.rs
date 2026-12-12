@@ -49,7 +49,11 @@ pub fn write_headers(bms: &Bms) -> Vec<String> {
     emit!(&bms.audio, &mut out);
     emit!(&bms.visual, &mut out);
     for (key, value) in &bms.fallback_headers {
-        out.push(format!("{key} {value}"));
+        if value.is_empty() {
+            out.push(key.clone());
+        } else {
+            out.push(format!("{key} {value}"));
+        }
     }
     stp(&bms.messages.stp_events, &mut out);
     out

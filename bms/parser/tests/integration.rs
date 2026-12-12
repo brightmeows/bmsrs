@@ -548,6 +548,24 @@ fn unknown_header_fallback() {
 }
 
 #[test]
+fn former_dialect_headers_roundtrip_through_fallback() {
+    // A removed `KaleidBeat` declaration lands in the fallback list and the
+    // writer reproduces it; a valueless dialect command comes back without a
+    // trailing space.
+    let bms = parse("#LOADINGFILE load.png\n#ENDCONDITIONAL\n");
+    assert_eq!(
+        bms.fallback_headers,
+        [
+            ("#LOADINGFILE".into(), "load.png".into()),
+            ("#ENDCONDITIONAL".into(), String::new()),
+        ]
+    );
+    let written = bmsrs_bms_model::writer::Writer::write(&bms);
+    let reparsed = parse(&written);
+    assert_eq!(reparsed.fallback_headers, bms.fallback_headers);
+}
+
+#[test]
 fn unknown_channel_stays_raw() {
     let bms = parse("#001FF:1122");
     // Channel FF is unknown: only in raw, no events.

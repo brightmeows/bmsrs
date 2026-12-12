@@ -301,24 +301,28 @@ fn replay_takes_the_options_the_recording_was_made_with() {
     use bmsrs::bms::Input;
     use bmsrs::pipeline::SourceFormat;
 
-    let bytes = b"#WAV01 a.wav\n".to_vec();
+    // A non-default option makes the test fail when either call ignores the
+    // options it was given (the default prefixes would reject `@TITLE`).
+    let options = bmsrs::bms::SyntaxOptions {
+        header_prefixes: vec!['@'],
+        ..bmsrs::bms::SyntaxOptions::default()
+    };
+    let bytes = b"@TITLE A\n".to_vec();
     let (recorded, selection) = bmsrs::bms::parse_with_recording(
         Input::bytes(bytes.clone(), SourceFormat::Bms),
-        &bmsrs::bms::SyntaxOptions::default(),
+        &options,
         &mut |_| 1,
     )
     .expect("record");
     let replayed = bmsrs::bms::parse_from_selection(
         Input::bytes(bytes, SourceFormat::Bms),
         &selection,
-        &bmsrs::bms::SyntaxOptions::default(),
+        &options,
     )
     .expect("replay");
 
-    assert_eq!(
-        recorded.value.audio().wav_sources(),
-        replayed.value.audio().wav_sources()
-    );
+    assert_eq!(recorded.value.metadata().title(), Some("A"));
+    assert_eq!(replayed.value.metadata().title(), Some("A"));
 }
 
 #[test]
