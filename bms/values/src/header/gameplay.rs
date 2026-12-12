@@ -180,51 +180,17 @@ impl fmt::Display for Rank {
 // BmsBaseMode). It is used here through an import; the BmsTokenAttr derive
 // ensures `#BASE 16`, `#BASE 36`, and `#BASE 62` parse correctly.
 
-/// One word from an `#OPTION` line.
-///
-/// `KaleidBeat` extension: the four named words are defined by `KaleidBeat`
-/// and are not part of the BMS specification or beatoraja. The `#OPTION`
-/// header itself is a nanasi extension; unknown words are preserved in
-/// [`Other`](Self::Other).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BmsOptionWord {
-    /// `CONSTANT`: oraja-style constant display time.
-    Constant,
-    /// `FORECAST`: show the next BPM change before it happens.
-    Forecast,
-    /// `DISPLAYINVISIBLE`: draw invisible notes with a yellow frame.
-    DisplayInvisible,
-    /// `STRICTMINE`: use LR2-style mine press handling.
-    StrictMine,
-    /// Any other word, preserved verbatim.
-    Other(String),
-}
-
-impl BmsOptionWord {
-    /// Parse one option word (case-insensitive for the four known words).
-    #[must_use]
-    pub fn parse(word: &str) -> Self {
-        match word.to_ascii_uppercase().as_str() {
-            "CONSTANT" => Self::Constant,
-            "FORECAST" => Self::Forecast,
-            "DISPLAYINVISIBLE" => Self::DisplayInvisible,
-            "STRICTMINE" => Self::StrictMine,
-            _ => Self::Other(word.to_owned()),
-        }
-    }
-}
-
 /// One `#OPTION` line, preserving the original text and the parsed words.
 ///
-/// `KaleidBeat` allows a line to contain multiple words separated by spaces or
-/// commas. The raw text is kept so the writer can reproduce the line without
-/// canonicalizing separators.
+/// A line may contain multiple words separated by spaces or commas. The raw
+/// text is kept so the writer can reproduce the line without canonicalizing
+/// separators.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OptionWords {
     /// Original value text, trimmed at both ends.
     raw: String,
-    /// Parsed words in source order.
-    words: Vec<BmsOptionWord>,
+    /// Words in source order, preserved verbatim.
+    words: Vec<String>,
 }
 
 impl OptionWords {
@@ -234,9 +200,9 @@ impl OptionWords {
         &self.raw
     }
 
-    /// Return the parsed words in source order.
+    /// Return the words in source order, preserved verbatim.
     #[must_use]
-    pub fn words(&self) -> &[BmsOptionWord] {
+    pub fn words(&self) -> &[String] {
         &self.words
     }
 }
@@ -255,7 +221,7 @@ impl FromStr for OptionWords {
         let words = raw
             .split(|c: char| c.is_ascii_whitespace() || c == ',')
             .filter(|word| !word.is_empty())
-            .map(BmsOptionWord::parse)
+            .map(str::to_owned)
             .collect();
         Ok(Self { raw, words })
     }
@@ -366,10 +332,7 @@ pub enum BmsHeaderGameplay {
     /// `#OPTION`: forces player-side options from the BMS file (nanasi).
     ///
     /// Values use a vendor prefix (for example, `774:HI-SPEED_x0.77`). Multiple
-    /// `#OPTION` lines may coexist. `KaleidBeat` adds the four chart-local words
-    /// [`BmsOptionWord::Constant`], [`BmsOptionWord::Forecast`],
-    /// [`BmsOptionWord::DisplayInvisible`], and [`BmsOptionWord::StrictMine`];
-    /// these words are a `KaleidBeat` extension.
+    /// `#OPTION` lines may coexist.
     #[bms_token("#OPTION {}")]
     Option(OptionWords),
     /// `#CHANGEOPTION{id}`: changes options dynamically during play (nanasi).

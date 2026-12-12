@@ -169,9 +169,8 @@ impl Gameplay<'_> {
 
     /// Engine-specific option lines (`#OPTION`), in source order.
     ///
-    /// `KaleidBeat` adds the four chart-local words documented on
-    /// [`BmsOptionWord`](bmsrs_bms_values::BmsOptionWord); the `#OPTION` header
-    /// itself is a nanasi extension.
+    /// The `#OPTION` header is a nanasi extension; each line keeps its raw
+    /// text and its words verbatim.
     #[must_use]
     pub fn option(&self) -> Vec<OptionWords> {
         self.headers
