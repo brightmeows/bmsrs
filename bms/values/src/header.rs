@@ -1,24 +1,16 @@
 //! BMS header command parsing, grouped by semantic domain.
 
-mod conditional;
 mod control_flow;
 mod display;
 mod gameplay;
-mod kaleid;
 mod metadata;
 mod res_def_audio;
 mod res_def_visual;
 mod timing;
 
-pub use conditional::{
-    BmsCondition, BmsConditionOperator, BmsConditionVariable, BmsHeaderConditional,
-};
 pub use control_flow::BmsHeaderControlFlow;
 pub use display::{BmsHeaderDisplay, DifficultyLevel, ParseDifficultyError, PoorBgaMode};
-pub use gameplay::{
-    BmsHeaderGameplay, BmsOptionWord, LnMode, LnNotation, OptionWords, PlayerMode, Rank,
-};
-pub use kaleid::{BgaOverflow, BmsHeaderKaleid, SongSoundMode};
+pub use gameplay::{BmsHeaderGameplay, LnMode, LnNotation, OptionWords, PlayerMode, Rank};
 pub use metadata::BmsHeaderMetadata;
 pub use res_def_audio::{BmsHeaderResDefAudio, ExWavParams, WavCmdKind, WavCmdParams};
 pub use res_def_visual::{
@@ -46,10 +38,6 @@ pub enum BmsHeader {
     ControlFlow(BmsHeaderControlFlow),
     /// Gameplay behavior (`#PLAYER`, `#RANK`, `#TOTAL`, `#LNTYPE`, and so on).
     Gameplay(BmsHeaderGameplay),
-    /// `KaleidBeat` declaration headers (dialect extension).
-    Kaleid(BmsHeaderKaleid),
-    /// `KaleidBeat` runtime conditional-branch commands (dialect extension).
-    Conditional(BmsHeaderConditional),
     /// Display and difficulty markers (`#STAGEFILE`, `#DIFFICULTY`, and so on).
     Display(BmsHeaderDisplay),
     /// Song and chart identity (`#TITLE`, `#ARTIST`, `#GENRE`, and so on).

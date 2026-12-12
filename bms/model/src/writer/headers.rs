@@ -38,9 +38,8 @@ macro_rules! emit {
 
 /// Serialize all header command lines.
 ///
-/// Output order: metadata, gameplay, timing, display, audio, visual, kaleid
-/// declarations, unrecognized headers (original order), then `#STP`
-/// (ascending by measure).
+/// Output order: metadata, gameplay, timing, display, audio, visual,
+/// unrecognized headers (original order), then `#STP` (ascending by measure).
 pub fn write_headers(bms: &Bms) -> Vec<String> {
     let mut out = Vec::new();
     emit!(&bms.metadata, &mut out);
@@ -49,9 +48,12 @@ pub fn write_headers(bms: &Bms) -> Vec<String> {
     emit!(&bms.display, &mut out);
     emit!(&bms.audio, &mut out);
     emit!(&bms.visual, &mut out);
-    emit!(&bms.kaleid, &mut out);
     for (key, value) in &bms.fallback_headers {
-        out.push(format!("{key} {value}"));
+        if value.is_empty() {
+            out.push(key.clone());
+        } else {
+            out.push(format!("{key} {value}"));
+        }
     }
     stp(&bms.messages.stp_events, &mut out);
     out

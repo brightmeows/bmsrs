@@ -30,16 +30,15 @@ mod message;
 
 pub use bmsrs_bms_values_derive::{BmsIndexNewtype, BmsTokenAttr};
 pub use body::{BodyCells, Cell};
-pub use channel::{BmsChannel, ExtensionChannel};
+pub use channel::BmsChannel;
 pub use error::{BmsTokenizeError, BmsTryFromError, IntoTokensError, ParseBmsValueError};
 pub use header::{
-    ArgbParams, AtBgaParams, BgaOverflow, BgaParams, BmsOptionWord, DifficultyLevel, ExBmpParams,
-    ExWavParams, LnMode, LnNotation, OptionWords, ParseDifficultyError, PlayerMode, PoorBgaMode,
-    Rank, SongSoundMode, StpParams, SwBgaParams, WavCmdKind, WavCmdParams,
+    ArgbParams, AtBgaParams, BgaParams, DifficultyLevel, ExBmpParams, ExWavParams, LnMode,
+    LnNotation, OptionWords, ParseDifficultyError, PlayerMode, PoorBgaMode, Rank, StpParams,
+    SwBgaParams, WavCmdKind, WavCmdParams,
 };
 pub use header::{
-    BmsCondition, BmsConditionOperator, BmsConditionVariable, BmsHeader, BmsHeaderConditional,
-    BmsHeaderControlFlow, BmsHeaderDisplay, BmsHeaderFallback, BmsHeaderGameplay, BmsHeaderKaleid,
+    BmsHeader, BmsHeaderControlFlow, BmsHeaderDisplay, BmsHeaderFallback, BmsHeaderGameplay,
     BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming,
 };
 pub use index::{

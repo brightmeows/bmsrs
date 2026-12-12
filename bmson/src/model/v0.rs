@@ -272,11 +272,6 @@ impl TryFrom<Bmson> for crate::model::Bmson {
             preview_music: info.preview_music,
             title_image: info.title_image,
             bga: v0.bga,
-            difficulty: None,
-            comment: String::new(),
-            display_bpm: None,
-            midi_file: None,
-            chara_file: None,
         };
 
         #[expect(
@@ -336,15 +331,6 @@ impl TryFrom<Bmson> for crate::model::Bmson {
             scroll_events: v0.scroll_events,
             mine_channels: v0.mine_channels,
             key_channels: v0.key_channels,
-            speed_events: Vec::new(),
-            text_events: Vec::new(),
-            judge_rank_events: Vec::new(),
-            free_zone_channels: Vec::new(),
-            potion_notes: Vec::new(),
-            dummy_notes: Vec::new(),
-            dummy_mine_notes: Vec::new(),
-            dummy_potion_notes: Vec::new(),
-            conditional_blocks: Vec::new(),
         })
     }
 }

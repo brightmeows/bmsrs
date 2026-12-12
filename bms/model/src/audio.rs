@@ -3,41 +3,12 @@
 use std::collections::BTreeMap;
 
 use bmsrs_bms_values::{BmsBase, BmsHeaderResDefAudio, ExWavParams, WavCmdParams, WavIndex};
-use bmsrs_pipeline::SourceFormat;
-
-use crate::SynthParams;
-
-/// One `#WAV` source.
-///
-/// `File` is the standard BMS file reference. `Synth` is a `KaleidBeat`
-/// extension used by BMD charts and is not part of the BMS specification or
-/// beatoraja.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WavSource {
-    /// Ordinary audio file name.
-    File(String),
-    /// BMD synthesis parameters.
-    Synth(SynthParams),
-}
-
-impl WavSource {
-    /// Return the file name when this is a file source.
-    #[must_use]
-    pub fn file(&self) -> Option<&str> {
-        match self {
-            Self::File(path) => Some(path),
-            Self::Synth(_) => None,
-        }
-    }
-}
 
 /// Borrowed view over the stored audio headers.
 #[derive(Debug, Clone, Copy)]
 pub struct Audio<'a> {
     /// Header commands in source order.
     pub headers: &'a [BmsHeaderResDefAudio],
-    /// Source format, deciding the BMD synthesis derivation.
-    pub(crate) format: SourceFormat,
 }
 
 impl<'a> Audio<'a> {
@@ -53,33 +24,18 @@ impl<'a> Audio<'a> {
         self.headers.iter().rev().find_map(f)
     }
 
-    /// `#WAV` definitions: file names or BMD synthesis parameters, folded in
-    /// source order with last-wins per id.
-    ///
-    /// In a `BMD` chart, a `#WAV` value that parses as synthesis parameters
-    /// becomes [`WavSource::Synth`]; otherwise every definition is
-    /// [`WavSource::File`]. An `#EXWAV` entry also supplies the file source
-    /// for its index.
-    ///
-    /// `BMD` synthesis entries are a `KaleidBeat` extension; ordinary charts
-    /// only contain [`WavSource::File`].
+    /// `#WAV` file names by index, folded in source order with last-wins per
+    /// id. An `#EXWAV` entry also supplies the file name for its index.
     #[must_use]
-    pub fn wav_sources(&self) -> BTreeMap<WavIndex, WavSource> {
+    pub fn wav_sources(&self) -> BTreeMap<WavIndex, String> {
         let mut sources = BTreeMap::new();
         for header in self.headers {
             match header {
                 BmsHeaderResDefAudio::Wav { id, filename } => {
-                    let source = if self.format == SourceFormat::Bmd
-                        && let Some(params) = SynthParams::parse(filename)
-                    {
-                        WavSource::Synth(params)
-                    } else {
-                        WavSource::File(filename.clone())
-                    };
-                    sources.insert(*id, source);
+                    sources.insert(*id, filename.clone());
                 }
                 BmsHeaderResDefAudio::ExWav { id, params } => {
-                    sources.insert(*id, WavSource::File(params.filename.clone()));
+                    sources.insert(*id, params.filename.clone());
                 }
                 _ => {}
             }

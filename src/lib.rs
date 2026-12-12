@@ -42,9 +42,7 @@ pub mod bms {
     pub use model::Bms;
     pub use processor::custom_event::BmsCustomEvent;
     pub use processor::layout::{Bme, Layout};
-    pub use processor::{
-        BmsKaleid, BmsNoteExt, KaleidObject, KaleidObjectKind, ProcessError, Processed,
-    };
+    pub use processor::{BmsNoteExt, ProcessError, Processed};
 
     /// Every BMS mode family: the [`Layout`] trait
     /// and its standard implementations.
@@ -306,9 +304,7 @@ pub mod bms {
         if format == SourceFormat::Bmson {
             return Err(ParseError::Format { format });
         }
-        let mut parse_options = options.clone();
-        parse_options.format = format;
-        Ok(parse_options)
+        Ok(options.clone())
     }
 }
 
@@ -342,7 +338,7 @@ pub mod bmson {
     pub use bmsrs_source::TextDecodeError;
     pub use model::{Bmson, BmsonError, DetectedVersion, UpgradeError};
     pub use processor::layout::{Beat, GenericLayout, Layout};
-    pub use processor::{BmsonKaleid, BmsonNoteExt, ProcessError, Processed};
+    pub use processor::{BmsonNoteExt, ProcessError, Processed};
 
     /// Every BMSON mode family: the [`Layout`] trait and its standard
     /// implementations, including

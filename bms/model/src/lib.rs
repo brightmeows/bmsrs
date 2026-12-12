@@ -5,13 +5,10 @@
 //! values and reference resolution belong to `bmsrs-bms-processor`.
 
 mod audio;
-mod conditional;
 mod display;
 mod gameplay;
-mod kaleid;
 mod messages;
 mod metadata;
-mod synth;
 mod timing;
 mod visual;
 mod warnings;
@@ -20,24 +17,20 @@ pub mod writer;
 use std::num::NonZeroU32;
 
 use bmsrs_bms_values::{
-    BmsBase, BmsHeader, BmsHeaderConditional, BmsHeaderDisplay, BmsHeaderGameplay, BmsHeaderKaleid,
-    BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BmsToken,
+    BmsBase, BmsHeader, BmsHeaderDisplay, BmsHeaderGameplay, BmsHeaderMetadata,
+    BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BmsToken,
 };
-use bmsrs_pipeline::SourceFormat;
 
 // Re-export all public types from the submodules.
-pub use audio::{Audio, WavSource};
-pub use conditional::{ConditionalBlock, ConditionalBranch};
+pub use audio::Audio;
 pub use display::Display;
 pub use gameplay::Gameplay;
-pub use kaleid::Kaleid;
 pub use messages::{
     BgaEvent, BgmEvent, BmsBgaLayer, BpmChange, BpmValue, KeyType, LongNoteEvent, MeasureLength,
     Messages, MessagesBuilder, MineEvent, NonEventData, NoteEvent, Position, ScrollEvent,
     SpeedEvent, StopEvent, StpEvent,
 };
 pub use metadata::Metadata;
-pub use synth::SynthParams;
 pub use timing::Timing;
 pub use visual::Visual;
 pub use warnings::ChannelValueWarning;
@@ -71,11 +64,6 @@ pub struct Bms {
     pub metadata: Vec<BmsHeaderMetadata>,
     /// Gameplay behavior settings (`BmsHeaderGameplay`), source order.
     pub gameplay: Vec<BmsHeaderGameplay>,
-    /// `KaleidBeat` chart-local declarations (dialect extension), source
-    /// order.
-    pub kaleid: Vec<BmsHeaderKaleid>,
-    /// Source format selected by the entry layer.
-    pub format: SourceFormat,
     /// Timing definitions (`BmsHeaderTiming`), source order.
     pub timing: Vec<BmsHeaderTiming>,
     /// Display resources and difficulty markers (`BmsHeaderDisplay`), source
@@ -88,8 +76,6 @@ pub struct Bms {
     pub visual: Vec<BmsHeaderResDefVisual>,
     /// Channel message data (raw data plus parsed events).
     pub messages: messages::Messages,
-    /// `KaleidBeat` runtime conditional blocks (dialect extension).
-    pub conditional: Vec<conditional::ConditionalBlock>,
     /// Unrecognized or engine-specific header commands as
     /// `(command token, value)` pairs in source order. The command token keeps
     /// its `#` / `%` prefix so the writer reproduces the original line.
@@ -97,15 +83,6 @@ pub struct Bms {
 }
 
 /// Move the branch under construction into its block.
-fn flush_branch(
-    block: Option<&mut conditional::ConditionalBlock>,
-    branch: &mut Option<conditional::ConditionalBranch>,
-) {
-    if let (Some(current), Some(pending)) = (block, branch.take()) {
-        current.branches.push(pending);
-    }
-}
-
 impl Bms {
     /// Borrowed view over the stored metadata headers.
     #[must_use]
@@ -120,14 +97,6 @@ impl Bms {
     pub fn gameplay(&self) -> Gameplay<'_> {
         Gameplay {
             headers: &self.gameplay,
-        }
-    }
-
-    /// Borrowed view over the stored `KaleidBeat` declaration headers.
-    #[must_use]
-    pub fn kaleid(&self) -> Kaleid<'_> {
-        Kaleid {
-            headers: &self.kaleid,
         }
     }
 
@@ -152,7 +121,6 @@ impl Bms {
     pub fn audio(&self) -> Audio<'_> {
         Audio {
             headers: &self.audio,
-            format: self.format,
         }
     }
 
@@ -172,97 +140,26 @@ impl Bms {
     ///    (`WavIndex`, `BmpIndex`, and so on) for case-insensitive comparison
     ///    in standard (Base36) BMS files.
     pub fn from_flat_tokens(tokens: impl IntoIterator<Item = BmsToken>) -> Self {
-        Self::from_flat_tokens_with(tokens, SourceFormat::Bms)
-    }
-
-    /// Build `Bms` from a flat token stream with an explicit source format.
-    ///
-    /// `.bmd` forces Base62 normalization regardless of a `#BASE` header;
-    /// other formats keep the normal pre-scan.
-    pub fn from_flat_tokens_with(
-        tokens: impl IntoIterator<Item = BmsToken>,
-        format: SourceFormat,
-    ) -> Self {
-        let mut bms = Self {
-            format,
-            ..Self::default()
-        };
+        let mut bms = Self::default();
 
         // Pre-scan #BASE. Collect the token iterator first because it is
         // iterated twice (once for BASE, once for processing).
         let all_tokens: Vec<_> = tokens.into_iter().collect();
-        let bms_base = if format == SourceFormat::Bmd {
-            BmsBase::Base62
-        } else {
-            detect_base(&all_tokens)
-        };
+        let bms_base = detect_base(&all_tokens);
         let mut messages = messages::MessagesBuilder::new();
-        let mut conditional = vec![];
-        let mut current_block: Option<conditional::ConditionalBlock> = None;
-        let mut current_branch: Option<conditional::ConditionalBranch> = None;
 
         for token in &all_tokens {
             match token {
                 BmsToken::Header(header) => {
-                    if let BmsHeader::Conditional(command) = header {
-                        match command {
-                            BmsHeaderConditional::Conditional(position) => {
-                                flush_branch(current_block.as_mut(), &mut current_branch);
-                                if let Some(block) = current_block.take() {
-                                    conditional.push(block);
-                                }
-                                current_block = Some(conditional::ConditionalBlock {
-                                    position: *position,
-                                    branches: vec![],
-                                });
-                            }
-                            BmsHeaderConditional::When(condition)
-                            | BmsHeaderConditional::ElseWhen(condition) => {
-                                if let Some(block) = current_block.as_mut() {
-                                    flush_branch(Some(block), &mut current_branch);
-                                    current_branch = Some(conditional::ConditionalBranch {
-                                        condition: Some(*condition),
-                                        messages: vec![],
-                                    });
-                                }
-                            }
-                            BmsHeaderConditional::Default => {
-                                if let Some(block) = current_block.as_mut() {
-                                    flush_branch(Some(block), &mut current_branch);
-                                    current_branch = Some(conditional::ConditionalBranch {
-                                        condition: None,
-                                        messages: vec![],
-                                    });
-                                }
-                            }
-                            BmsHeaderConditional::EndConditional => {
-                                flush_branch(current_block.as_mut(), &mut current_branch);
-                                if let Some(block) = current_block.take() {
-                                    conditional.push(block);
-                                }
-                            }
-                        }
-                        continue;
-                    }
                     bms.process_header(header.clone(), bms_base, &mut messages);
                 }
                 BmsToken::Message(msg) => {
-                    if let Some(branch) = current_branch.as_mut() {
-                        branch.messages.push(msg.clone());
-                    } else {
-                        messages.push_message(msg);
-                    }
+                    messages.push_message(msg);
                 }
             }
         }
 
-        flush_branch(current_block.as_mut(), &mut current_branch);
-        if let Some(block) = current_block {
-            conditional.push(block);
-        }
-
         bms.messages = messages.finish(bms_base);
-        bms.conditional = conditional;
         bms
     }
 
@@ -284,7 +181,6 @@ impl Bms {
                 gameplay::normalize(&mut g, base);
                 self.gameplay.push(g);
             }
-            BmsHeader::Kaleid(k) => self.kaleid.push(k),
             BmsHeader::Timing(mut t) => {
                 timing::normalize(&mut t, base);
                 // #STP crosses sub-structure boundaries: it shares the
@@ -313,8 +209,7 @@ impl Bms {
                 self.visual.push(v);
             }
             BmsHeader::Display(d) => self.display.push(d),
-            BmsHeader::ControlFlow(_) | BmsHeader::Conditional(_) => { /* structural, handled elsewhere */
-            }
+            BmsHeader::ControlFlow(_) => { /* structural, handled elsewhere */ }
             BmsHeader::Fallback(f) => {
                 self.fallback_headers.push(f.format_header());
             }

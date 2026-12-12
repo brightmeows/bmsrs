@@ -34,7 +34,6 @@ mod audio;
 mod bga;
 pub mod custom_event;
 mod error;
-mod kaleid;
 mod long_note;
 mod note_ext;
 mod notes;
@@ -63,7 +62,6 @@ use bmsrs_pipeline::Outcome;
 use thiserror::Error;
 
 pub use crate::error::{ProcessWarning, ProcessWarningKind};
-pub use crate::kaleid::{BmsKaleid, KaleidObject, KaleidObjectKind};
 pub use crate::note_ext::BmsNoteExt;
 
 use crate::bga::BmpEntry;
@@ -126,10 +124,6 @@ pub struct Processor;
 pub struct Processed {
     /// Chart produced by processing.
     pub chart: Chart<crate::note_ext::BmsNoteExt, BmsCustomEvent>,
-    /// `KaleidBeat` declarations and extension-channel objects, when present.
-    ///
-    /// `KaleidBeat` extension: not part of the BMS specification or beatoraja.
-    pub kaleid: Option<BmsKaleid>,
 }
 
 /// Default beat resolution for BMS charts (ticks per quarter note).
@@ -176,7 +170,7 @@ impl Processor {
             warnings: Vec::new(),
         };
 
-        let (wav_map, audio_assets, synth_assets) = BmsConverter::build_audio_assets(&bms.audio())?;
+        let (wav_map, audio_assets) = BmsConverter::build_audio_assets(&bms.audio())?;
         let bpm_changes = conv.build_bpm_changes();
         let bpm_lookup = BpmLookup::new(init_bpm, &bpm_changes);
 
@@ -259,11 +253,9 @@ impl Processor {
             .map(ProcessWarning::from)
             .collect();
         warnings.extend(conv.warnings);
-        let kaleid = kaleid::build(bms, &synth_assets);
-
         let chart = Chart::new(song, chart_info, data)?;
 
-        Ok(Outcome::new(Processed { chart, kaleid }, warnings))
+        Ok(Outcome::new(Processed { chart }, warnings))
     }
 
     /// Process a BMS chart with the default layout.

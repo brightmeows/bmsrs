@@ -6,13 +6,12 @@
 //! as dedicated tests below the tables.
 
 use bmsrs_bms_values::{
-    ArgbParams, AtBgaParams, BgaOverflow, BgaParams, BmpIndex, BmsBase, BmsCondition,
-    BmsConditionOperator, BmsConditionVariable, BmsHeader, BmsHeaderConditional,
-    BmsHeaderControlFlow, BmsHeaderDisplay, BmsHeaderFallback, BmsHeaderGameplay, BmsHeaderKaleid,
-    BmsHeaderMetadata, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BmsOptionWord,
-    BpmIndex, ChangeOptionIndex, DifficultyLevel, ExBmpParams, ExRankIndex, ExWavParams, LnMode,
-    LnNotation, LnObjIndex, PlayerMode, PoorBgaMode, Rank, ScrollIndex, SeekIndex, SongSoundMode,
-    SpeedIndex, StopIndex, StpParams, SwBgaParams, TextIndex, WavCmdKind, WavCmdParams, WavIndex,
+    ArgbParams, AtBgaParams, BgaParams, BmpIndex, BmsBase, BmsHeader, BmsHeaderControlFlow,
+    BmsHeaderDisplay, BmsHeaderFallback, BmsHeaderGameplay, BmsHeaderMetadata,
+    BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsHeaderTiming, BpmIndex, ChangeOptionIndex,
+    DifficultyLevel, ExBmpParams, ExRankIndex, ExWavParams, LnMode, LnNotation, LnObjIndex,
+    PlayerMode, PoorBgaMode, Rank, ScrollIndex, SeekIndex, SpeedIndex, StopIndex, StpParams,
+    SwBgaParams, TextIndex, WavCmdKind, WavCmdParams, WavIndex,
 };
 
 /// Assert every `(line, expected)` case parses to the expected header.
@@ -532,83 +531,6 @@ fn control_flow_headers_parse_to_expected_variants() {
 }
 
 #[test]
-fn kaleid_headers_parse_to_expected_variants() {
-    assert_parses_to(&[
-        (
-            "#LOADINGFILE load.png",
-            BmsHeaderKaleid::LoadingFile("load.png".into()).into(),
-        ),
-        (
-            "#READYFILE ready.png",
-            BmsHeaderKaleid::ReadyFile("ready.png".into()).into(),
-        ),
-        (
-            "#BGAOVERFLOW Y",
-            BmsHeaderKaleid::BgaOverflow(BgaOverflow::Up).into(),
-        ),
-        (
-            "#TARGETHASH abc",
-            BmsHeaderKaleid::TargetHash("abc".into()).into(),
-        ),
-        (
-            "#SOUNDFONT piano.sf2",
-            BmsHeaderKaleid::SoundFont("piano.sf2".into()).into(),
-        ),
-        (
-            "#SONGSOUNDMODE mix",
-            BmsHeaderKaleid::SongSoundMode(SongSoundMode::Mix).into(),
-        ),
-    ]);
-}
-
-#[test]
-fn conditional_headers_parse_to_expected_variants() {
-    let when = |variable: BmsConditionVariable, operator: BmsConditionOperator, value: f64| {
-        BmsHeaderConditional::When(BmsCondition {
-            variable,
-            operator,
-            value,
-        })
-        .into()
-    };
-    let elsewhen = |variable: BmsConditionVariable, operator: BmsConditionOperator, value: f64| {
-        BmsHeaderConditional::ElseWhen(BmsCondition {
-            variable,
-            operator,
-            value,
-        })
-        .into()
-    };
-    assert_parses_to(&[
-        (
-            "#CONDITIONAL 65.5",
-            BmsHeaderConditional::Conditional(65.5).into(),
-        ),
-        (
-            "#WHEN MISS>=100",
-            when(
-                BmsConditionVariable::Miss,
-                BmsConditionOperator::GreaterEqual,
-                100.0,
-            ),
-        ),
-        (
-            "#ELSEWHEN GAUGE<30",
-            elsewhen(
-                BmsConditionVariable::Gauge,
-                BmsConditionOperator::Less,
-                30.0,
-            ),
-        ),
-        ("#DEFAULT", BmsHeaderConditional::Default.into()),
-        (
-            "#ENDCONDITIONAL",
-            BmsHeaderConditional::EndConditional.into(),
-        ),
-    ]);
-}
-
-#[test]
 fn unparseable_values_fall_back_to_captured_fallback() {
     // A recognized command whose value fails to parse falls through to the
     // fallback variant, which captures the original command and value. One
@@ -783,21 +705,14 @@ fn colon_in_value_after_whitespace_is_kept() {
 }
 
 #[test]
-fn option_words_are_typed_and_preserved() {
+fn option_words_are_preserved_verbatim() {
     let header = BmsHeader::parse("#OPTION CONSTANT FORECAST,STRICTMINE", &['#', '%'])
         .unwrap()
         .unwrap();
     let BmsHeader::Gameplay(BmsHeaderGameplay::Option(option)) = header else {
         panic!("expected an OPTION header");
     };
-    assert_eq!(
-        option.words(),
-        &[
-            BmsOptionWord::Constant,
-            BmsOptionWord::Forecast,
-            BmsOptionWord::StrictMine
-        ]
-    );
+    assert_eq!(option.words(), &["CONSTANT", "FORECAST", "STRICTMINE"]);
     assert_eq!(option.raw(), "CONSTANT FORECAST,STRICTMINE");
     assert_eq!(option.to_string(), "CONSTANT FORECAST,STRICTMINE");
 }

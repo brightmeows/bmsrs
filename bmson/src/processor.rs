@@ -20,7 +20,6 @@
 //! every unique note tick (see the internal `slice` module).
 
 mod error;
-mod kaleid;
 mod slice;
 
 pub mod layout;
@@ -41,7 +40,6 @@ use bmsrs_pipeline::Outcome;
 use thiserror::Error;
 
 pub use error::ProcessWarning;
-pub use kaleid::BmsonKaleid;
 
 use layout::{Beat, GenericLayout, Layout, Pms};
 
@@ -116,10 +114,6 @@ pub enum ProcessError {
 pub struct Processed {
     /// Chart produced by processing.
     pub chart: Chart<BmsonNoteExt>,
-    /// `KaleidBeat` extensions, when present.
-    ///
-    /// `KaleidBeat` extension: not part of the bmson schema or beatoraja.
-    pub kaleid: Option<BmsonKaleid>,
 }
 
 /// Zero-sized processor that converts [`crate::model::Bmson`] into
@@ -228,7 +222,6 @@ impl Processor {
             audio_assets: Vec::new(),
             events: Vec::new(),
             warnings,
-            filters: BTreeMap::new(),
         };
 
         conv.process_sound_channels()?;
@@ -237,7 +230,6 @@ impl Processor {
         conv.collect_bpm_events();
         conv.collect_stop_events();
         conv.collect_scroll_events();
-        conv.collect_speed_events();
         conv.collect_bga_events();
         conv.build_bar_lines();
 
@@ -275,11 +267,9 @@ impl Processor {
             life_deltas,
         })?;
 
-        let kaleid = BmsonKaleid::from_bmson(bmson, conv.filters);
         Ok(Outcome::new(
             Processed {
                 chart: Chart::new(song_info, chart_info, data)?,
-                kaleid,
             },
             conv.warnings,
         ))
@@ -311,8 +301,6 @@ struct BmsonConverter<'a> {
     events: Vec<Event<BmsonNoteExt>>,
     /// Recoverable warnings collected during processing.
     warnings: Vec<ProcessWarning>,
-    /// Filter objects keyed by the first sliced audio asset of their channel.
-    filters: BTreeMap<AudioIndex, crate::model::SoundFilter>,
 }
 
 /// A note waiting to be merged at the same `(side, lane, tick)`.
@@ -436,16 +424,6 @@ impl BmsonConverter<'_> {
     }
 
     /// Collect SCROLL events.
-    /// Map `KaleidBeat` spacing keyframes to core Speed events.
-    fn collect_speed_events(&mut self) {
-        self.events.extend(
-            self.bmson
-                .speed_events
-                .iter()
-                .map(|event| Event::speed(event.y, event.rate)),
-        );
-    }
-
     /// Map scroll keyframes to core Scroll events.
     fn collect_scroll_events(&mut self) {
         self.events.extend(
@@ -517,18 +495,7 @@ impl BmsonConverter<'_> {
 
         for channel in &self.bmson.chart_data.sound_channels {
             let path = normalize_path(&channel.name)?;
-            let base = self.audio_assets.len();
             let sliced = slice_channel(channel, &self.timing, &path);
-            if let Some(filter) = channel.filter() {
-                for offset in 0..sliced.assets.len() {
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        reason = "audio asset count fits in u32"
-                    )]
-                    self.filters
-                        .insert(AudioIndex::new((base + offset) as u32), filter.clone());
-                }
-            }
 
             let channel_playable: HashSet<u64> = channel
                 .note_events
