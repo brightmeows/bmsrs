@@ -624,17 +624,11 @@ fn wav_and_bpm_defs() {
     let stp1: StopIndex = "01".parse().unwrap();
 
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&wav1)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&wav1).map(String::as_str),
         Some("a.wav")
     );
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&wav2)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&wav2).map(String::as_str),
         Some("b.wav")
     );
     assert_eq!(bms.timing().bpm_defs().get(&bpm1), Some(&180.0));
@@ -778,10 +772,7 @@ fn parse_with_string_container() {
     assert_eq!(bms.metadata().artist(), Some("composer"));
     let wav_id: WavIndex = "01".try_into().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&wav_id)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&wav_id).map(String::as_str),
         Some("kick.wav")
     );
     assert_eq!(bms.fallback_headers.len(), 1);
@@ -798,24 +789,18 @@ fn base62_wav_indices_case_sensitive() {
     let a_lower: WavIndex = "aa".parse().unwrap();
     let a_cap_lower: WavIndex = "aA".parse().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&aa)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&aa).map(String::as_str),
         Some("kick.wav")
     );
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&a_lower)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&a_lower).map(String::as_str),
         Some("snare.wav")
     );
     assert_eq!(
         bms.audio()
             .wav_sources()
             .get(&a_cap_lower)
-            .and_then(bmsrs_bms_model::WavSource::file),
+            .map(String::as_str),
         Some("hat.wav")
     );
 }
@@ -856,10 +841,7 @@ fn base36_wav_indices_case_insensitive() {
     assert_eq!(bms.audio().wav_sources().len(), 1);
     let idx: WavIndex = "AA".parse().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&idx)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&idx).map(String::as_str),
         Some("snare.wav")
     );
 }
@@ -873,10 +855,7 @@ fn base16_wav_indices_are_case_insensitive_and_resolve() {
     assert_eq!(bms.audio().wav_sources().len(), 1);
     let idx: WavIndex = "0F".parse().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&idx)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&idx).map(String::as_str),
         Some("snare.wav")
     );
     assert_eq!(bms.messages.note_events.len(), 1);
@@ -983,17 +962,11 @@ fn wav_definitions_stored() {
     let id1: WavIndex = "01".try_into().unwrap();
     let id2: WavIndex = "02".try_into().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&id1)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&id1).map(String::as_str),
         Some("a.wav")
     );
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&id2)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&id2).map(String::as_str),
         Some("b.wav")
     );
 }
@@ -1043,10 +1016,7 @@ fn lib_mixed_headers_and_messages() {
     assert_eq!(bms.timing().bpm(), Some(180.0));
     let wav_id: WavIndex = "01".try_into().unwrap();
     assert_eq!(
-        bms.audio()
-            .wav_sources()
-            .get(&wav_id)
-            .and_then(bmsrs_bms_model::WavSource::file),
+        bms.audio().wav_sources().get(&wav_id).map(String::as_str),
         Some("kick.wav")
     );
     let ch = BmsChannel::from_raw("11").unwrap();
@@ -1211,28 +1181,4 @@ fn video_colors_stored() {
 fn video_dly_stored() {
     let bms = parse("#VIDEODLY 1.5");
     assert_eq!(bms.visual().video_dly(), Some(1.5));
-}
-
-#[test]
-fn bmd_forces_base62_and_strips_inline_semicolons() {
-    use bmsrs_bms_syntax::SyntaxOptions;
-    use bmsrs_pipeline::SourceFormat;
-
-    let options = SyntaxOptions {
-        format: SourceFormat::Bmd,
-        ..SyntaxOptions::default()
-    };
-    let text = "#WAV01 P0 N60 V100 G48\n#00111:01 ; inline comment\n#00211:0a\n#00211:0b\n";
-    let parsed = bmsrs_bms_syntax::SourceFile::parse_with(text, &options);
-    let bms =
-        bmsrs_bms_parser::BmsParser::parse_with(&parsed.source_file(), &options, &mut |_| 1).bms;
-
-    assert_eq!(bms.format, SourceFormat::Bmd);
-    assert_eq!(bms.audio().wav_sources().len(), 1);
-    let wav_sources = bms.audio().wav_sources();
-    let source = wav_sources.values().next().unwrap();
-    let bmsrs_bms_model::WavSource::Synth(params) = source else {
-        panic!("expected synth source");
-    };
-    assert_eq!(params.program, Some(0));
 }

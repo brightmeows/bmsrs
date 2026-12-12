@@ -106,8 +106,8 @@ diagnostic wrapper is `Diagnostic`, every processor exposes `Processed`,
 `Processor` and `Writer`, and both layout traits are `Layout`. Two families
 keep a prefix because the prefix says which format and nothing else does: the
 values vocabulary (`BmsHeader`, `BmsIndex`, `BmsMessage`, and so on) and the
-processor sidecars and extensions (`BmsKaleid`, `BmsNoteExt`, `BmsCustomEvent`,
-and so on). Model mirrors of IR types (`BpmChange`, `StopEvent`) stay
+processor sidecars and extensions (`BmsNoteExt`, `BmsCustomEvent`, and so on).
+Model mirrors of IR types (`BpmChange`, `StopEvent`) stay
 unprefixed; the collision with the chart IR is invisible at the facade, and
 `raw` users qualify.
 
@@ -168,7 +168,7 @@ Deferred interface work, with the trigger that reopens it:
 
 The format documents are external and not vendored. `README.md`'s "Format scope
 and sources" table is authoritative; cite the original, not an intermediate
-note. The KaleidBeat manual wins when the secondary contract disagrees.
+note.
 
 ### Development references
 

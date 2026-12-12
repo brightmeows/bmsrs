@@ -23,24 +23,19 @@ The project uses Rust 2024 edition with MSRV 1.95.
 
 ## Format scope and sources
 
-bmsrs implements the BMS text family (including `.bmc` and `.bmd`) and the
-BMSON v0/v1/v2 schemas. It also recognizes the KaleidBeat dialect, whose format
-manual is not a website: it ships inside the player's release archive. The
+bmsrs implements the BMS text family and the BMSON v0/v1/v2 schemas. The
 library keeps judging, scoring, gauge, and playback policy in the consumer's
-player; `bmsrs-player` only simulates and queries. The sidecars carry the
-dialect metadata and source structures.
+player; `bmsrs-player` only simulates and queries. It does not implement the
+`KaleidBeat` dialect (the player's private extension format).
 
 | Area | Source |
 |------|--------|
 | BMS commands and channels | [BMS command memo](https://hitkey.nekokan.dyndns.info/cmdsJP.htm) |
 | BMSON schemas | [BMSON specification](https://bmson-spec.readthedocs.io/) and [bmson/bmson](https://github.com/bmson/bmson) |
 | beatoraja extensions | [beatoraja](https://github.com/exch-bms2/beatoraja) |
-| `.bmc` extension | [KaleidBeat releases](https://github.com/curecoma/KaleidBeat-releases); the manual documents `.bmc` as the recommended marker for dialect charts. bmsrs parses it as `SourceFormat::Bms` and detects the dialect from content |
-| KaleidBeat dialect | [KaleidBeat releases](https://github.com/curecoma/KaleidBeat-releases); the manual is `KaleidBeat/documents/format-header.html`, `format-channel.html`, and `format-bmd.html` inside the release archive |
-| KaleidBeat secondary contract | [bmz-player `docs/kaleid.md`](https://github.com/hyrorre/bmz-player/blob/main/docs/kaleid.md) |
+| `#LNTYPE 2` divergence notes | [KaleidBeat releases](https://github.com/curecoma/KaleidBeat-releases); cited only for the documented engine divergence in `bms/processor/AGENTS.md` |
 
-The KaleidBeat manual wins when the secondary contract disagrees. The
-repository does not vendor these external documents.
+The repository does not vendor these external documents.
 
 ## Pipeline
 
@@ -102,7 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `parse` uses the first branch for `#RANDOM` / `#SWITCH` and collects all
 diagnostics. Every entry takes an [`Input`](https://docs.rs/bmsrs/latest/bmsrs/bms/struct.Input.html):
 a path derives the format from its extension, while text and bytes declare it
-(`Input::text(text, SourceFormat::Bms)`, `Input::bytes(bytes, SourceFormat::Bmd)`).
+(`Input::text(text, SourceFormat::Bms)`, `Input::bytes(bytes, SourceFormat::Bms)`).
 Use `parse_with` when you need a custom branch generator or `SyntaxOptions`.
 The facade always collects diagnostics; call `Outcome::into_result()` when a
 recovered error must fail the parse. Its `OutcomeError` keeps every diagnostic

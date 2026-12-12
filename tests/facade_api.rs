@@ -136,25 +136,6 @@ fn jbms_compat_mode_and_lr2_rng_run_through_the_facade() {
 }
 
 #[test]
-fn bmd_parse_file_selects_the_dialect_format() {
-    let path = std::env::temp_dir().join(format!("bmsrs-facade-test-{}.bmd", std::process::id()));
-    std::fs::write(
-        &path,
-        "#WAV01 P0 N60 V100 G48\n#00111:01 ; inline comment\n",
-    )
-    .expect("write fixture");
-    let parsed = bmsrs::bms::parse(&path).expect("valid BMD file");
-    std::fs::remove_file(&path).expect("remove fixture");
-
-    assert_eq!(parsed.value.format, bmsrs::pipeline::SourceFormat::Bmd);
-    assert_eq!(parsed.value.audio().wav_sources().len(), 1);
-    assert!(matches!(
-        parsed.value.audio().wav_sources().values().next(),
-        Some(bmsrs::raw::bms::model::WavSource::Synth(_))
-    ));
-}
-
-#[test]
 fn curated_modules_name_the_types_their_signatures_use() {
     fn named<T>() -> &'static str {
         std::any::type_name::<T>()
@@ -170,10 +151,7 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::Processed>(),
         named::<bmsrs::bms::ProcessError>(),
         named::<bmsrs::bms::BmsCustomEvent>(),
-        named::<bmsrs::bms::BmsKaleid>(),
         named::<bmsrs::bms::BmsNoteExt>(),
-        named::<bmsrs::bms::KaleidObject>(),
-        named::<bmsrs::bms::KaleidObjectKind>(),
         named::<bmsrs::bms::SourceEncoding>(),
         named::<bmsrs::bms::layout::ChannelPos>(),
         named::<bmsrs::bms::layout::DscOctFp>(),
@@ -193,7 +171,7 @@ fn curated_modules_name_the_types_their_signatures_use() {
         named::<bmsrs::bms::Severity>(),
         named::<bmsrs::bms::SourceSpan>(),
     ];
-    assert_eq!(resolved.len(), 27);
+    assert_eq!(resolved.len(), 24);
     // `type_name` reports the defining crate, not the re-export path, so the
     // value only has to exist; resolving these paths is the assertion.
     assert!(resolved.iter().all(|name| !name.is_empty()));
@@ -221,7 +199,6 @@ fn curated_bmson_module_names_the_types_its_signatures_use() {
         named::<bmsrs::bmson::ProcessError>(),
         named::<bmsrs::bmson::ParseError>(),
         named::<bmsrs::bmson::BmsonNoteExt>(),
-        named::<bmsrs::bmson::BmsonKaleid>(),
         named::<bmsrs::bmson::BmsonError>(),
         named::<bmsrs::bmson::DetectedVersion>(),
         named::<bmsrs::bmson::UpgradeError>(),
@@ -231,7 +208,7 @@ fn curated_bmson_module_names_the_types_its_signatures_use() {
         named::<bmsrs::bmson::Severity>(),
         named::<bmsrs::bmson::SourceSpan>(),
     ];
-    assert_eq!(resolved.len(), 18);
+    assert_eq!(resolved.len(), 17);
     assert!(resolved.iter().all(|name| !name.is_empty()));
 
     bmson_layout::<bmsrs::bmson::Beat>();
@@ -320,56 +297,28 @@ fn syntax_error_keeps_error_severity_at_the_pipeline_exit() {
 }
 
 #[test]
-fn bmd_bytes_declare_their_format() {
-    use bmsrs::bms::Input;
-    use bmsrs::pipeline::SourceFormat;
-
-    let bytes = b"#WAV01 P0 N60 V100 G48\n".to_vec();
-    let declared =
-        bmsrs::bms::parse(Input::bytes(bytes.clone(), SourceFormat::Bmd)).expect("valid BMD bytes");
-    assert_eq!(declared.value.format, SourceFormat::Bmd);
-    assert!(matches!(
-        declared.value.audio().wav_sources().values().next(),
-        Some(bmsrs::raw::bms::model::WavSource::Synth(_))
-    ));
-
-    // The same bytes declared as plain BMS keep the literal `#WAV` value.
-    let plain = bmsrs::bms::parse(Input::bytes(bytes, SourceFormat::Bms)).expect("valid BMS bytes");
-    assert_eq!(plain.value.format, SourceFormat::Bms);
-    assert!(matches!(
-        plain.value.audio().wav_sources().values().next(),
-        Some(bmsrs::raw::bms::model::WavSource::File(_))
-    ));
-}
-
-#[test]
 fn replay_takes_the_options_the_recording_was_made_with() {
     use bmsrs::bms::Input;
     use bmsrs::pipeline::SourceFormat;
 
-    let bytes = b"#WAV01 P0 N60 V100 G48\n".to_vec();
+    let bytes = b"#WAV01 a.wav\n".to_vec();
     let (recorded, selection) = bmsrs::bms::parse_with_recording(
-        Input::bytes(bytes.clone(), SourceFormat::Bmd),
+        Input::bytes(bytes.clone(), SourceFormat::Bms),
         &bmsrs::bms::SyntaxOptions::default(),
         &mut |_| 1,
     )
     .expect("record");
     let replayed = bmsrs::bms::parse_from_selection(
-        Input::bytes(bytes, SourceFormat::Bmd),
+        Input::bytes(bytes, SourceFormat::Bms),
         &selection,
         &bmsrs::bms::SyntaxOptions::default(),
     )
     .expect("replay");
 
-    assert_eq!(recorded.value.format, replayed.value.format);
     assert_eq!(
         recorded.value.audio().wav_sources(),
         replayed.value.audio().wav_sources()
     );
-    assert!(matches!(
-        replayed.value.audio().wav_sources().values().next(),
-        Some(bmsrs::raw::bms::model::WavSource::Synth(_))
-    ));
 }
 
 #[test]

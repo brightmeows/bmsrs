@@ -52,11 +52,6 @@ fn make_simple_bmson() -> bmsrs_bmson::model::Bmson {
             preview_music: None,
             title_image: None,
             bga: BGA::default(),
-            difficulty: None,
-            comment: String::new(),
-            display_bpm: None,
-            midi_file: None,
-            chara_file: None,
         },
         chart_data: ChartData {
             mode_hint: ModeHint::Beat7k,
@@ -77,15 +72,6 @@ fn make_simple_bmson() -> bmsrs_bmson::model::Bmson {
         scroll_events: vec![],
         mine_channels: vec![],
         key_channels: vec![],
-        speed_events: vec![],
-        text_events: vec![],
-        judge_rank_events: vec![],
-        free_zone_channels: vec![],
-        potion_notes: vec![],
-        dummy_notes: vec![],
-        dummy_mine_notes: vec![],
-        dummy_potion_notes: vec![],
-        conditional_blocks: vec![],
     }
 }
 
@@ -1293,99 +1279,4 @@ fn bmson_total_stays_uninterpreted() -> TestResult {
     assert_eq!(info.total, Some(GaugeTotal::PercentOfDefault(120.0)));
     assert_eq!(info.judge_rank, Some(JudgeRank::BmsonMultiplier(1.0)));
     Ok(())
-}
-
-#[test]
-fn kaleid_extensions_reach_the_sidecar() {
-    let mut bmson = make_simple_bmson();
-    bmson.chart_info.comment = "note".to_owned();
-    bmson.speed_events = vec![bmsrs_bmson::model::SpeedEvent { y: 0, rate: 2.0 }];
-    bmson.potion_notes = vec![bmsrs_bmson::model::PotionNote {
-        x: 1,
-        y: 0,
-        recovery: 10.0,
-    }];
-    bmson.chart_data.sound_channels = vec![bmsrs_bmson::model::SoundChannel {
-        name: "LPF 8000 200 96 Q4".into(),
-        note_events: vec![bmsrs_bmson::model::NoteEvent {
-            x: 1,
-            y: 0,
-            l: 0,
-            c: false,
-            t: None,
-            up: None,
-            ln_type_hint: None,
-            ln_judge_hint: None,
-            ln_life_hint: None,
-            vol: None,
-            pan: None,
-        }],
-    }];
-
-    let processed = Processor::process_with(&bmson, Beat)
-        .expect("process should succeed")
-        .value;
-    let kaleid = processed
-        .kaleid
-        .expect("extension chart should have a sidecar");
-    assert_eq!(kaleid.comment, "note");
-    assert_eq!(kaleid.potion_notes.len(), 1);
-    assert!(processed.chart.data().events().iter().any(|event| {
-        matches!(event.kind, EventKind::Speed { rate } if (rate - 2.0).abs() < f64::EPSILON)
-    }));
-    assert_eq!(kaleid.filters.len(), 1);
-    assert_eq!(
-        kaleid.filters.values().next().map(|filter| filter.kind),
-        Some(bmsrs_bmson::model::SoundFilterKind::Lpf)
-    );
-}
-
-#[test]
-fn filters_cover_every_sliced_asset() {
-    let mut bmson = make_simple_bmson();
-    bmson.chart_data.sound_channels = vec![bmsrs_bmson::model::SoundChannel {
-        name: "LPF 8000 200 96 Q4".into(),
-        note_events: vec![
-            bmsrs_bmson::model::NoteEvent {
-                x: 1,
-                y: 0,
-                l: 0,
-                c: false,
-                t: None,
-                up: None,
-                ln_type_hint: None,
-                ln_judge_hint: None,
-                ln_life_hint: None,
-                vol: None,
-                pan: None,
-            },
-            bmsrs_bmson::model::NoteEvent {
-                x: 1,
-                y: 480,
-                l: 0,
-                c: false,
-                t: None,
-                up: None,
-                ln_type_hint: None,
-                ln_judge_hint: None,
-                ln_life_hint: None,
-                vol: None,
-                pan: None,
-            },
-        ],
-    }];
-
-    let processed = Processor::process_with(&bmson, Beat)
-        .expect("process should succeed")
-        .value;
-    let kaleid = processed
-        .kaleid
-        .expect("filter chart should have a sidecar");
-    assert_eq!(kaleid.filters.len(), 2);
-    assert!(
-        kaleid
-            .filters
-            .values()
-            .all(|filter| { filter.kind == bmsrs_bmson::model::SoundFilterKind::Lpf })
-    );
 }

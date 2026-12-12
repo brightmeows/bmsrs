@@ -404,19 +404,6 @@ pub struct SoundChannel {
     pub note_events: Vec<NoteEvent>,
 }
 
-impl SoundChannel {
-    /// Parse the channel name as a `KaleidBeat` filter object, if present.
-    ///
-    /// `KaleidBeat` extension: filter objects are not part of the bmson schema
-    /// or beatoraja. An ordinary file path returns `None`.
-    #[must_use]
-    pub fn filter(&self) -> Option<crate::model::SoundFilter> {
-        self.name
-            .to_str()
-            .and_then(crate::model::SoundFilter::parse)
-    }
-}
-
 /// **Barline** event marking measure boundaries in a chart.
 ///
 /// Bmson natively has no concept of measures or time signatures. Barlines are

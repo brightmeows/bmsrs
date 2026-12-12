@@ -270,10 +270,6 @@ pub enum DiagnosticCode {
     BmsProcess,
     /// BMSON processing warning.
     BmsonProcess,
-    /// `KaleidBeat` conditional-block structure warning.
-    Conditional,
-    /// `KaleidBeat` dialect extension kept outside the core chart.
-    Extension,
 }
 
 impl DiagnosticCode {
@@ -289,8 +285,6 @@ impl DiagnosticCode {
             Self::UndefinedReference => "undefined-reference",
             Self::BmsProcess => "bms-process",
             Self::BmsonProcess => "bmson-process",
-            Self::Conditional => "conditional",
-            Self::Extension => "extension",
         }
     }
 }
@@ -388,17 +382,12 @@ impl HasSeverity for Diagnostic {
 /// Source format selected by the entry layer.
 ///
 /// `Bms` covers the BMS text family (`.bms`, `.bme`, `.bml`, and extensionless
-/// files), `Bmd` is the BMS-derived synthesis format, and `Bmson` is JSON.
-/// A `.bmc` file is the `KaleidBeat`-recommended marker for dialect charts
-/// and parses exactly like BMS; dialect features are detected from content,
-/// not from the extension.
+/// files), and `Bmson` is JSON.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SourceFormat {
     /// Standard BMS text family.
     #[default]
     Bms,
-    /// `.bmd` synthesis format.
-    Bmd,
     /// `.bmson` JSON.
     Bmson,
 }
@@ -416,7 +405,6 @@ impl SourceFormat {
             .map(str::to_ascii_lowercase)
             .as_deref()
         {
-            Some("bmd") => Self::Bmd,
             Some("bmson" | "json") => Self::Bmson,
             _ => Self::Bms,
         }
