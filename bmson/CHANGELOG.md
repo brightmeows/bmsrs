@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.7](https://github.com/brightmeows/bmsrs/compare/bmsrs-bmson-v0.0.6...bmsrs-bmson-v0.0.7) - 2026-12-13
+
+### Refactoring
+
+- *(api)* [**breaking**] remove the KaleidBeat dialect support (migration: BmsKaleid, KaleidObject, KaleidObjectKind, BmsonKaleid,
+ConditionalBlock, ConditionalBranch, BmsCondition*, BmsHeaderKaleid,
+BmsHeaderConditional, BmsHeader::Kaleid/Conditional, BmsChannel::Extension,
+ExtensionChannel, SynthParams, WavSource, Bms.format, Bms.conditional,)
 ## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-bmson-v0.0.5...bmsrs-bmson-v0.0.6) - 2026-12-11
 
 ### Bug Fixes
