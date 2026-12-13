@@ -19,12 +19,31 @@ from them. There is no second timing source to keep in sync.
 ## Vocabulary ownership
 
 `EventKind` variants carry cross-format semantics only (note, BGM, BPM, stop,
-scroll, speed, BGA, bar line, judgment rank); a variant earns its place when
-every format's renderer can meaningfully handle it. Format-specific events
-travel through that format's `CustomEvent` parameter (`BmsCustomEvent`,
-`OsuCustomEvent`), and per-note format data through `NoteExt`. BMS-originated
-`JudgeRank` stays a core variant because its percentage semantics apply to
-any engine, not because of its source format.
+scroll, speed, BGA, bar line, judgment rank). A variant earns its place when
+it passes every item; record the answers in the PR description:
+
+1. Neutral semantics: the meaning survives without naming the source format
+   or an engine-specific mapping.
+2. Universal handleability: every renderer handles it meaningfully, or
+   ignores it without losing notes or timing.
+3. Consumption path: the player or a concrete renderer consumes it now; no
+   promotion "for later".
+
+Same-tick ordering and erasure survival stay ordinary review concerns.
+Format-specific events travel through that format's `CustomEvent` parameter
+(`BmsCustomEvent`, `OsuCustomEvent`), and per-note format data through
+`NoteExt`. BMS-originated `JudgeRank` stays a core variant because its
+percentage semantics apply to any engine, not because of its source format.
+
+### NoteExt admission
+
+A `NoteExt` method is added only when both hold:
+
+- at least two formats express the per-note semantic natively;
+- the player copies it into `NotePoint`.
+
+Single-format per-note data stays in the format's extension struct and reads
+as `None` through the trait.
 
 ## Generic parameters
 
