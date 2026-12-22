@@ -134,7 +134,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 Run every hook before committing:
 
 ```bash
-pre-commit run --all-files
+prek run --all-files
 ```
 
 Player hot-path benchmarks:
