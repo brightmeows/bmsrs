@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.0.7](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.6...bmsrs-v0.0.7) - 2026-12-22
+
+### Bug Fixes
+
+- *(model)* tighten the dialect-fallback write path after review
+
+### Documentation
+
+- *(chart)* gate core IR promotion behind a checklist
+
+### Other
+
+- *(prek)* 本地提交门槛从 pre-commit 迁至 prek
+
+### Refactoring
+
+- *(api)* [**breaking**] remove the KaleidBeat dialect support (migration: BmsKaleid, KaleidObject, KaleidObjectKind, BmsonKaleid,
+ConditionalBlock, ConditionalBranch, BmsCondition*, BmsHeaderKaleid,
+BmsHeaderConditional, BmsHeader::Kaleid/Conditional, BmsChannel::Extension,
+ExtensionChannel, SynthParams, WavSource, Bms.format, Bms.conditional,)
+
+### Testing
+
+- *(facade)* guard BMS extension erasure to the core chart
 ## [0.0.6](https://github.com/brightmeows/bmsrs/compare/bmsrs-v0.0.5...bmsrs-v0.0.6) - 2026-12-11
 
 ### Bug Fixes
