@@ -30,8 +30,8 @@ add the corresponding `pub mod` and `pub use` in `src/lib.rs`.
 
 ## Commands
 
-`pre-commit run --all-files` is the completion gate; the hooks and each failure's
-fix live in `.pre-commit-config.yaml`. Workspace tests run with
+`prek run --all-files` is the completion gate; the hooks and each failure's
+fix live in `prek.toml`. Workspace tests run with
 `cargo test --workspace --quiet`.
 
 ## Conventions
@@ -209,4 +209,4 @@ Versions, `CHANGELOG.md`, and git tags belong to release-plz.
 
 A PR opens once its checks pass and merges only after the user approves. One
 logical change per commit. Ask before adding an external dependency or touching
-CI, or changing `.pre-commit-config.yaml`. Never force-push `main`.
+CI, or changing `prek.toml`. Never force-push `main`.
